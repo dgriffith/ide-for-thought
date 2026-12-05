@@ -18,7 +18,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 // shell, and a shell needs every argument escaped for cmd.exe. cross-spawn
 // resolves the command through PATH/PATHEXT and does that escaping; off
 // Windows it is plain spawn.
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import readline from 'node:readline';
 import { logger } from '../../shared/logger';
 import { McpConnectionError, McpProtocolError } from './errors';
@@ -94,7 +94,7 @@ export class StdioTransport implements McpTransport {
       env: { ...allowlistedEnv(process.env), ...this.descriptor.env },
       cwd: this.descriptor.cwd,
       // Three pipes, so none of the streams is null (cross-spawn's types don't narrow).
-    }) as ChildProcessWithoutNullStreams;
+    });
     this.proc = proc;
 
     const rl = readline.createInterface({ input: proc.stdout });

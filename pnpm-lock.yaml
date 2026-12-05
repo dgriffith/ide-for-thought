@@ -352,9 +352,6 @@ importers:
       '@types/chrome':
         specifier: ^0.3.8
         version: 0.3.8
-      '@types/cross-spawn':
-        specifier: ^6.0.6
-        version: 6.0.6
       '@types/d3-force':
         specifier: ^3.0.10
         version: 3.0.10
@@ -2856,9 +2853,6 @@ packages:
 
   '@types/chrome@0.3.8':
     resolution: {integrity: sha512-7Bg57eOKkgJUMhwYKCvbsOgp+fKcpPBhDLHx90V8xxIKylhllUfvSjnsxAtri1jWB6rMpdSku95ohJ+aRSZFEQ==}
-
-  '@types/cross-spawn@6.0.6':
-    resolution: {integrity: sha512-fXRhhUkG4H3TQk5dBhQ7m/JDdSNHKwR2BBia62lhwEIq9xGiQKLxd6LymNhn47SjXhsUEPmxi+PKw2OkW4LLjA==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -11014,10 +11008,6 @@ snapshots:
   '@types/chrome@0.3.8':
     dependencies:
       '@types/har-format': 1.2.16
-
-  '@types/cross-spawn@6.0.6':
-    dependencies:
-      '@types/node': 26.4.0
 
   '@types/d3-array@3.2.2': {}
 

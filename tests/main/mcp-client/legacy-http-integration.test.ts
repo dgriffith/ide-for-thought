@@ -6,7 +6,7 @@
  */
 import { it, expect, afterEach } from 'vitest';
 import { spawnSync, type ChildProcess } from 'node:child_process';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import { LegacyHttpTransport } from '../../../src/main/mcp-client/http/legacy-http-transport';
 import { skipIfNoMcpFixture, MCP_FIXTURE_PACKAGE } from '../../helpers/mcp-fixture';
 import { allowlistedEnv } from '../../../src/main/subprocess-env';
