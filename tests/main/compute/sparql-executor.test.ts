@@ -24,7 +24,7 @@ describe('executeSparql (#239)', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('returns a typed table output with columns taken from the first binding', async () => {
+  it('returns a typed table output with columns in the SELECT projection order, not the join order (#3096)', async () => {
     await indexNote(ctx, 'foo.md', '---\ntitle: "Foo"\n---\n\nhi');
     await indexNote(ctx, 'bar.md', '---\ntitle: "Bar"\n---\n\nhi');
 
