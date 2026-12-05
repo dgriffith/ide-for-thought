@@ -696,9 +696,18 @@ jobs:
   # cli-plugin-check-code) run against the Linux package too (#2185, #2981):
   # `out/Minerva-linux-x64/minerva`, laid out per scripts/lib/packaged-app.mjs.
   # Then the same fuse read-back and first-paint trend as the macOS job.
+  #
+  # Pinned to ubuntu-24.04, not ubuntu-latest (2026-12-05): `ubuntu-latest`
+  # became ubuntu-26.04, whose rpm lays the build tree out as
+  # `BUILD/<name>-<ver>-build/`, and electron-installer-redhat 4.0.0's spec
+  # still runs `cp -r usr/* %{buildroot}/usr/` from the old build dir — so
+  # `electron-forge make` fails in %install with "cannot stat 'usr/*'" after
+  # every test has passed. release.yml's build-linux carries the same pin for
+  # the same reason; move both back to ubuntu-latest together, once the rpm
+  # maker handles the new layout.
   e2e-linux:
     name: e2e on Linux (advisory)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 40
 
