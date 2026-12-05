@@ -77,6 +77,9 @@ const READ_ALLOWLIST = new Set<string>([
   // start and stop an OS capture and carry its samples; no in-app state is
   // behind them, so the recorder holds them the way it holds the mic stream.
   'startSystemAudio', 'stopSystemAudio', 'onSystemAudio',
+  // app.armSystemAudioLoopback (#2985): the Windows counterpart — arms main
+  // for the recorder's own getDisplayMedia; no in-app state behind it either.
+  'armSystemAudioLoopback',
   // plugins.reveal (#2634): opens a plugin's folder in the file manager.
   'reveal',
   // plugins.settings (#2636): a plugin's settings fields and values, never a secret's.

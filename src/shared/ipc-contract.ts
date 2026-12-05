@@ -350,6 +350,7 @@ export interface ChannelMap {
   'app:supportsSystemAudio': () => SystemAudioSupport;
   'app:startSystemAudio': () => { sampleRate: number; channels: number };
   'app:stopSystemAudio': () => void;
+  'app:armSystemAudioLoopback': () => void;
 
   // External-file drag-drop import + bulk ingest (#259, #2087)
   'files:dropImport': (targetFolder: string, entries: DropImportEntry[]) => DropImportResult;

@@ -21,6 +21,9 @@ const cap = vi.hoisted(() => ({
     details: { requestingUrl: string; isMainFrame: boolean },
   ) => void),
   permissionCheck: null as null | ((wc: unknown, permission: string, origin: string) => boolean),
+  displayMedia: null as null | ((request: unknown, callback: (streams: unknown) => void) => void),
+  displayMediaOpts: null,
+  getSources: (async () => [{ id: 'screen:0', name: 'Screen 1' }]),
   openExternal: [] as string[],
   appListeners: new Map<string, (...a: unknown[]) => void>(),
   partitions: new Map<string, { id: string }>(),
@@ -39,9 +42,11 @@ vi.mock('electron', () => ({
       },
       setPermissionRequestHandler: (fn: typeof cap.permissionRequest) => { cap.permissionRequest = fn; },
       setPermissionCheckHandler: (fn: typeof cap.permissionCheck) => { cap.permissionCheck = fn; },
+      setDisplayMediaRequestHandler: (fn: typeof cap.displayMedia, opts: unknown) => { cap.displayMedia = fn; cap.displayMediaOpts = opts; },
     },
   },
   shell: { openExternal: (url: string) => { cap.openExternal.push(url); return Promise.resolve(); } },
+  desktopCapturer: { getSources: (o: unknown) => cap.getSources(o) },
 }));
 
 import {
@@ -53,6 +58,7 @@ import {
   denyAllPermissions,
   HARDENED_WEB_PREFERENCES,
 } from '../../src/main/security';
+import { armSystemAudioLoopback, frameKey, _clearSystemAudioLoopbackArmsForTests } from '../../src/main/system-audio-loopback';
 
 // The vite `define` globals don't exist under vitest; undefined selects the
 // production (strict CSP, file:// own-origin) branch.
@@ -62,6 +68,9 @@ beforeEach(() => {
   cap.onHeaders = null;
   cap.permissionRequest = null;
   cap.permissionCheck = null;
+  cap.displayMedia = null;
+  cap.getSources = async () => [{ id: 'screen:0', name: 'Screen 1' }];
+  _clearSystemAudioLoopbackArmsForTests();
   cap.openExternal = [];
 });
 
@@ -134,6 +143,50 @@ describe('installPermissions (#1001, clipboard grant #2068)', () => {
     expect(check(null, 'media', 'https://evil.example')).toBe(false);
     expect(check(null, 'clipboard-sanitized-write', 'app://minerva')).toBe(true);
     expect(check(null, 'notifications', 'app://minerva')).toBe(false);
+  });
+});
+
+describe('getDisplayMedia for system audio on Windows (#2985)', () => {
+  const top = (url: string, processId = 1, routingId = 2) => {
+    const frame: { url: string; processId: number; routingId: number; top: unknown } = { url, processId, routingId, top: null };
+    frame.top = frame;
+    return frame;
+  };
+  const ask = (frame: unknown, audioRequested = true) =>
+    new Promise<unknown>((resolve) => cap.displayMedia!({ frame, audioRequested, videoRequested: true, securityOrigin: '' }, resolve));
+
+  it('is denied unarmed, as it always was, with no system picker', async () => {
+    installPermissions();
+    expect(cap.displayMediaOpts).toEqual({ useSystemPicker: false });
+    expect(await ask(top('app://minerva/index.html'))).toBeNull();
+  });
+
+  it('grants the primary screen plus loopback audio to an armed own top frame, once', async () => {
+    installPermissions();
+    armSystemAudioLoopback(frameKey({ processId: 1, routingId: 2 }));
+    expect(await ask(top('app://minerva/index.html'))).toEqual({ video: { id: 'screen:0', name: 'Screen 1' }, audio: 'loopback' });
+    expect(await ask(top('app://minerva/index.html'))).toBeNull(); // spent
+  });
+
+  it('refuses a plugin frame or a subframe even when its window is armed', async () => {
+    installPermissions();
+    armSystemAudioLoopback(frameKey({ processId: 1, routingId: 2 }));
+    expect(await ask(top('minerva-plugin://hostile/index.html'))).toBeNull();
+    const sub = { ...top('app://minerva/index.html'), top: {} }; // not its own top
+    expect(await ask(sub)).toBeNull();
+    expect(await ask(null)).toBeNull();
+    // The arm was not spent on them.
+    expect(await ask(top('app://minerva/index.html'))).not.toBeNull();
+  });
+
+  it('denies when no screen source is available, or the sources call fails', async () => {
+    installPermissions();
+    cap.getSources = async () => [];
+    armSystemAudioLoopback(frameKey({ processId: 1, routingId: 2 }));
+    expect(await ask(top('app://minerva/index.html'))).toBeNull();
+    cap.getSources = async () => { throw new Error('no capturer'); };
+    armSystemAudioLoopback(frameKey({ processId: 1, routingId: 2 }));
+    expect(await ask(top('app://minerva/index.html'))).toBeNull();
   });
 });
 

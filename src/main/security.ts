@@ -34,10 +34,11 @@
  * CSP string and routing decisions without pulling in `electron`.
  */
 
-import { app, session, shell, type Session, type WebContents } from 'electron';
+import { app, desktopCapturer, session, shell, type Session, type WebContents } from 'electron';
 import {
   buildCsp, externalNavTarget, isOwnOrigin, isRendererEntry, startedInPluginFrame, subframeNavigationAllowed,
 } from './security-helpers';
+import { eligibleForLoopback, frameKey, takeSystemAudioLoopbackArm } from './system-audio-loopback';
 import { isPluginFrameUrl } from '../shared/plugins/frame';
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
@@ -129,6 +130,30 @@ export function installPermissions(): void {
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
     return OWN_ORIGIN_PERMISSIONS.has(permission) && ownOrigin(requestingOrigin);
   });
+
+  // `getDisplayMedia` (#2985): denied, as before, except for ONE request the
+  // app's own top frame armed a moment ago through `app:armSystemAudioLoopback`
+  // — a meeting recording on Windows, where system audio is Chromium's
+  // loopback capture and comes only beside a screen track (the renderer stops
+  // that track at once). Judged by the requesting frame, like the permissions
+  // above: a plugin frame in the main window gets nothing, armed or not. No
+  // system picker: the user asked for a recording, not a screen.
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const frame = request.frame;
+    const ask = { frameUrl: frame?.url ?? null, isTopFrame: !!frame && frame.top === frame, audioRequested: request.audioRequested };
+    if (!frame || !eligibleForLoopback(ask, ownOrigin) || !takeSystemAudioLoopbackArm(frameKey(frame))) {
+      callback(null);
+      return;
+    }
+    desktopCapturer.getSources({ types: ['screen'] }).then(
+      (sources) => {
+        const screen = sources[0];
+        if (screen) callback({ video: screen, audio: 'loopback' });
+        else callback(null);
+      },
+      () => callback(null),
+    );
+  }, { useSystemPicker: false });
 }
 
 // ── Deny by default (#2559) ────────────────────────────────────────────────

@@ -1047,7 +1047,9 @@ a measurement, not a preference.
 
 ### `webcontents-deny-by-default.test.ts`
 
-**Every webContents and session starts deny-by-default** (#2559).
+**Every webContents and session starts deny-by-default** (#2559). Since
+#2985 the display-media request handler is pinned to `security.ts` the same
+way as the permission handlers.
 `security.ts`'s `installGlobalWebContentsGuards` hooks `web-contents-created`
 (no window-open, no `will-navigate`, no `<webview>` attach) and
 `session-created` (every permission denied; `installPermissions` narrows the
