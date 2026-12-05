@@ -396,7 +396,11 @@ jobs:
   # the draft would race and could make two.
   build-linux:
     needs: ci-verdict
-    runs-on: ubuntu-latest
+    # ubuntu-24.04, not ubuntu-latest: 26.04's rpm changed the build-tree
+    # layout and electron-installer-redhat 4.0.0's %install can't find `usr/*`
+    # there (2026-12-05). Same pin, same reason, in ci.yml's e2e-linux — which
+    # is where it fails first, on every main push; move both together.
+    runs-on: ubuntu-24.04
     # Not yet measured on a release; the Linux e2e job packages in ~3 min.
     timeout-minutes: 30
     env:

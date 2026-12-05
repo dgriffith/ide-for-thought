@@ -115,7 +115,11 @@ Rosetta translates x86_64 → arm64 only.
 
 **Linux (#2182)** — `pnpm build` on Linux makes an x64 `.deb` and `.rpm`
 (`MakerDeb` / `MakerRpm`, scoped to `linux`). The rpm maker needs `rpmbuild`
-(`sudo apt-get install rpm` on Ubuntu). The packaged binary is `minerva`
+(`sudo apt-get install rpm` on Ubuntu), and as of 2026-12 it needs Ubuntu
+24.04's rpm: 26.04's lays the build tree out as `BUILD/<name>-<ver>-build/`,
+where electron-installer-redhat 4.0.0's `cp -r usr/*` finds nothing — so
+`ci.yml`'s `e2e-linux` and `release.yml`'s `build-linux` both pin
+`runs-on: ubuntu-24.04` rather than `ubuntu-latest`. The packaged binary is `minerva`
 (`executableName`), beside a `resources/` folder; `scripts/lib/packaged-app.mjs`
 is where every script and spec finds it. Unsigned — Linux has no Gatekeeper
 equivalent — and with no auto-update (update.electronjs.org serves macOS and
