@@ -57,8 +57,9 @@ overrides:
   # the patched floor is inside their range; held inside 8.x.
   ws: '>=8.23.0 <9.0.0'
   # GHSA-w3gc-668g-rf8f — command injection on Windows when the command isn't a
-  # plain program name (2026-12). The 7.x line is the app's own direct dep,
-  # bumped in package.json; this is the 6.x copy under execa@1 (dev tooling),
+  # plain program name (2026-12). The app's own direct dep is on 8.x (ESM-only,
+  # named exports) and the 7.x copies under electron-forge's tree are already
+  # past the patched floor; this is the 6.x copy under execa@1 (dev tooling),
   # held inside 6.x.
   'cross-spawn@6': '>=6.0.10 <7.0.0'
   browserslist: '>=4.28.7' # unbounded memory growth + prototype-write crash
