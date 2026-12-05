@@ -38,6 +38,19 @@ overrides:
   # `parse5: ^8.0.0`, so pnpm reused the 8.0.1 already in the tree and every
   # JSDOM parse threw "flushCharacters is not a function" (dependabot #3074).
   'parse5-parser-stream>parse5': '>=8.1.0'
+  # shacl-engine declares `@comunica/query-sparql-rdfjs-lite ^5.2.3`, so its
+  # engine lags the app's `@comunica/query-sparql-rdfjs` after every Comunica
+  # bump, and the two pull different `@traqula/*` lines. Under the hoisted
+  # linker the older line then gets a nested `@traqula/core` copy per package,
+  # and a parser whose rules come from another core instance rejects every
+  # query ("Redundant input, expecting EOF but found: PREFIX") — every SHACL
+  # inspection with a `sh:sparql` constraint silently found nothing (#3096).
+  # `$…` ties both to the app's own Comunica spec, so dependabot's bump moves
+  # them together; `traqula-single-version.test.ts` fails if the lines split.
+  # (pnpm 12 warns that `$…` is deprecated in favour of a catalog; it still
+  # resolves, and a catalog would move the app's spec out of package.json.)
+  '@comunica/query-sparql-rdfjs-lite': '$@comunica/query-sparql-rdfjs'
+  '@comunica/utils-bindings-factory': '$@comunica/query-sparql-rdfjs'
   fast-uri: '>=3.1.4' # GHSA set — host-confusion / SSRF / path-traversal via malformed URIs
   browserslist: '>=4.28.7' # unbounded memory growth + prototype-write crash
   baseline-browser-mapping: '>=2.11.0' # GHSA-w5vr-8v7q-w6rv — process termination DoS

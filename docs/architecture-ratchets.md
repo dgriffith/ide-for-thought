@@ -28,7 +28,7 @@ what to do about it. `architecture-ratchets-doc.test.ts` keeps the two sides in
 step — a new test in `tests/architecture/` with no entry here fails, and an
 entry here naming a test that no longer exists fails too (#2262).
 
-Written up as of 2026-10-13; 56 tests as of #2989.
+Written up as of 2026-10-13; 57 tests as of #3096.
 
 ---
 
@@ -809,6 +809,29 @@ bump and still only checks on the miss path. The second half fails nothing when
 it breaks — the workflows just quietly stop sharing a warm cache, invisible
 until someone reads the timings. **When it fires:** you gave an installing job a
 cache; it now owes a verify step.
+
+### `traqula-single-version.test.ts`
+
+**Every `@traqula/*` package resolves to one version in `pnpm-lock.yaml`, and
+shacl-engine's `@comunica/query-sparql-rdfjs-lite` is the app's
+`@comunica/query-sparql-rdfjs` version** (#3096). Two Comunica engines run in
+main — the graph query path's, and the one inside `shacl-engine` that runs
+every `sh:sparql` inspection constraint — and each pins a line of the traqula
+SPARQL parser packages, which share one `@traqula/core` by identity. With two
+lines in the lockfile the hoisted linker hoists the newer and nests a private
+`core` under every package of the older, and that parser then rejects every
+query ("Redundant input, expecting EOF but found: PREFIX"). Dependabot's
+Comunica 5.5.1 bump did exactly that: `shacl-engine` declares the lite engine
+at `^5.2.3`, so it stayed on 5.4.1 / traqula 1.4.0 while the app moved to
+1.5.0, and every SHACL inspection with a SPARQL constraint — `contradiction`
+among them — found nothing, with the error only in the log. The
+`pnpm-workspace.yaml` overrides tie the lite engine and
+`@comunica/utils-bindings-factory` to the app's own Comunica spec so a bump
+moves them together; the test is what fails when something pulls the lines
+apart anyway. Reads the lockfile, so it is offline. **When it fires:** run
+`pnpm update '@traqula/*' --depth 100 --lockfile-only` to collapse the lines
+when every dependent's range allows it; if one pins the old line, add an
+override for that edge beside the Comunica ones, with a reason.
 
 It also holds each workflow's `concurrency:` choice (#2247): every workflow
 declares a group and an explicit `cancel-in-progress`, `bench.yml` never
