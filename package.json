@@ -79,7 +79,7 @@
     "chartjs-adapter-date-fns": "^3.0.0",
     "chokidar": "^6.0.0",
     "citeproc": "^2.4.63",
-    "cross-spawn": "^7.1.2",
+    "cross-spawn": "^8.0.0",
     "cytoscape": "^3.35.0",
     "d3-force": "^3.0.1",
     "d3-hierarchy": "^3.1.3",
