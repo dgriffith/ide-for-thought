@@ -339,10 +339,12 @@ describe('register-app (#1840)', () => {
     expect(call(Channels.APP_GET_SYSTEM_LOCALE)).toBe('en-DE');
   });
 
-  it('answers whether this OS can record system audio, for meeting recordings (#2731)', () => {
-    // The rule itself is system-audio-tap's supportsSystemAudioCapture; here,
-    // only that the channel answers it for the running platform.
-    expect(typeof call(Channels.APP_SUPPORTS_SYSTEM_AUDIO)).toBe('boolean');
+  it('answers whether this OS can record system audio, for meeting recordings (#2731), with the reason when not (#2985)', () => {
+    // The rule itself is system-audio-tap's systemAudioSupport; here, only
+    // that the channel answers it for the running platform.
+    const support = call(Channels.APP_SUPPORTS_SYSTEM_AUDIO) as { supported: boolean; reason?: string };
+    expect(typeof support.supported).toBe('boolean');
+    if (!support.supported) expect(support.reason).toMatch(/system audio/i);
   });
 
   describe('the system-audio tap (#2731)', () => {

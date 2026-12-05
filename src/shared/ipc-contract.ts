@@ -28,6 +28,7 @@
  */
 import type { QueryLanguage, QueryRowsOptions, QueryRowsResult } from './views/query-view';
 import type { LiveBlockRequest, LiveBlockResult } from './live-blocks';
+import type { SystemAudioSupport } from './system-audio';
 import type {
   NotebaseMeta,
   NoteFile,
@@ -346,7 +347,7 @@ export interface ChannelMap {
   'app:getInfo': () => { name: string; version: string; commit: string; buildDate: string; electron: string; chrome: string; node: string };
   'app:getShortcuts': () => Array<{ menu: string; items: Array<{ label: string; keys: string }> }>;
   'app:getSystemLocale': () => string;
-  'app:supportsSystemAudio': () => boolean;
+  'app:supportsSystemAudio': () => SystemAudioSupport;
   'app:startSystemAudio': () => { sampleRate: number; channels: number };
   'app:stopSystemAudio': () => void;
 

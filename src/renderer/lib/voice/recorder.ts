@@ -80,7 +80,8 @@ export interface RecordingOptions {
   /**
    * Also record the sound the computer plays — the other side of a call
    * (#2731). Mixed with the mic into one track. Needs macOS 14.2+ and the
-   * System Audio Recording permission, asked for the tap's helper.
+   * System Audio Recording permission, asked for the tap's helper; elsewhere
+   * the caller leaves it out and records the mic alone (#2985).
    */
   systemAudio?: SystemAudioTap;
 }

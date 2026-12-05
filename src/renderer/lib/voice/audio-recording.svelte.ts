@@ -62,6 +62,9 @@ let transcription = $state<{ target: string; done: number; total: number } | nul
 let session: RecordingSession | null = null;
 /** The current recording also captures system audio (#2731). */
 let meeting = $state(false);
+/** A meeting recording this machine can only take from the microphone, and
+ *  why (#2985): shown beside the recording, once, instead of failing it. */
+let micOnlyReason = $state<string | null>(null);
 let ticker: ReturnType<typeof setInterval> | null = null;
 /** The note that was active when recording started — where the embed goes. */
 let startNote: string | null = null;
@@ -81,18 +84,26 @@ const systemAudioTap: SystemAudioTap = {
 };
 
 /** Start recording from the default microphone — with `systemAudio`, a
- *  meeting recording that also captures what the computer plays (#2731). */
+ *  meeting recording that also captures what the computer plays (#2731).
+ *  Where this machine can't capture that (Windows and Linux today, older
+ *  macOS), the recording goes ahead from the microphone alone and the
+ *  indicator says so — one quiet line, not a failure after the click (#2985). */
 async function start(viewGetter: ViewGetter, opts: { systemAudio?: boolean } = {}): Promise<void> {
   if (status !== 'idle') return;
   if (getVoiceStore().busy) {
     error = 'Finish dictating before starting a recording.';
     return;
   }
-  if (opts.systemAudio && !(await api.app.supportsSystemAudio())) {
-    error = 'Meeting recordings need macOS 14.2 or later.';
-    return;
+  let withSystemAudio = !!opts.systemAudio;
+  micOnlyReason = null;
+  if (withSystemAudio) {
+    const support = await api.app.supportsSystemAudio();
+    if (!support.supported) {
+      withSystemAudio = false;
+      micOnlyReason = support.reason;
+    }
   }
-  meeting = !!opts.systemAudio;
+  meeting = withSystemAudio;
   const editor = getEditorStore();
   getView = viewGetter;
   startNote = editor.activeNoteTab ? editor.activeFilePath : null;
@@ -399,6 +410,9 @@ export function getAudioRecordingStore() {
     },
     get meeting() {
       return meeting;
+    },
+    get micOnlyReason() {
+      return micOnlyReason;
     },
     get recording() {
       return status === 'recording';
