@@ -1,5 +1,6 @@
 import type { QueryLanguage, QueryRowsOptions, QueryRowsResult } from '../../../shared/views/query-view';
 import type { NoteFile, NotebaseMeta, TagInfo, TaggedNote, TaggedSource, SavedQuery, SearchResult, OutgoingLink, Backlink, TabSession, LayoutSession, BookmarkNode, SourceDetail, SearchInNotesOptions, SearchInNotesResult, ReplaceInNotesOptions, ReplaceInNotesResult, HeadingRenameCandidate, MenuEditorState } from '../../../shared/types';
+import type { SystemAudioSupport } from '../../../shared/system-audio';
 import type { PluginHostEvent, PluginIntentEvent, PluginSessionTarget } from '../../../shared/plugins/session';
 import type { PluginCommandAction, PluginCommandContext } from '../../../shared/plugins/format';
 import type { LiveBlockRequest, LiveBlockResult } from '../../../shared/live-blocks';
@@ -641,8 +642,10 @@ export interface AppApi {
   getShortcuts(): Promise<ShortcutGroup[]>;
   /** The OS locale WITH its region (`en-DE`; `navigator.language` has none) — the Calendar's Automatic week start (#2702). */
   getSystemLocale(): Promise<string>;
-  /** Whether this OS can record system audio for a meeting recording (#2731). */
-  supportsSystemAudio(): Promise<boolean>;
+  /** Whether this OS can record system audio for a meeting recording (#2731),
+   *  and when not, why — the line the recording UI shows beside a mic-only
+   *  recording (#2985). */
+  supportsSystemAudio(): Promise<SystemAudioSupport>;
   /** Start recording system audio (the Core Audio tap helper); resolves with
    *  its format once it's running. Rejects if it can't start (#2731). */
   startSystemAudio(): Promise<{ sampleRate: number; channels: number }>;

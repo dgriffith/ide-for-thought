@@ -45,7 +45,11 @@
       <span class="label">Starting recording…</span>
     {:else if rec.recording}
       <span class="dot pulse"></span>
-      <span class="label">{rec.meeting ? 'Recording meeting' : 'Recording'}</span>
+      {#if rec.micOnlyReason}
+        <span class="label" title={rec.micOnlyReason}>Recording (microphone only)</span>
+      {:else}
+        <span class="label">{rec.meeting ? 'Recording meeting' : 'Recording'}</span>
+      {/if}
       <span class="time">{formatElapsed(rec.elapsedSec)}</span>
       <span class="hint">esc cancel</span>
       <button class="pill-btn primary" onclick={() => void rec.stop()}>Stop</button>

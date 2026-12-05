@@ -3,7 +3,7 @@ import { ipcMain, app, BrowserWindow } from 'electron';
 import { Channels } from '../../shared/channels';
 import { handle } from './typed-ipc';
 import { isTrustedIpcSender } from './sender-guard';
-import { createSystemAudioTaps, supportsSystemAudioCapture } from '../system-audio-tap';
+import { createSystemAudioTaps, systemAudioSupport } from '../system-audio-tap';
 import { broadcast } from './broadcast';
 import { getMenuShortcuts, setMenuThemeMode, setMenuEditorState } from '../menu';
 import type { ThemeMode } from '../../shared/theme';
@@ -45,8 +45,10 @@ export function registerApp(): void {
 
   // Meeting recordings (#2731): system audio, through the bundled Core Audio
   // tap helper (`system-audio-tap.ts`), on macOS 14.2+. Its PCM goes only to
-  // the window that started it, and stops when that window goes.
-  handle(Channels.APP_SUPPORTS_SYSTEM_AUDIO, () => supportsSystemAudioCapture(process.platform, os.release()));
+  // the window that started it, and stops when that window goes. Elsewhere
+  // the answer carries the reason, and the renderer records the mic alone
+  // and says so (#2985).
+  handle(Channels.APP_SUPPORTS_SYSTEM_AUDIO, () => systemAudioSupport(process.platform, os.release()));
   const taps = createSystemAudioTaps();
   handle(Channels.APP_START_SYSTEM_AUDIO, (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);

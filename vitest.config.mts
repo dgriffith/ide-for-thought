@@ -672,6 +672,16 @@ export default defineConfig({
           statements: 90,
           branches: 72,
         },
+        // system-audio-tap.ts 100 L / 100 F / 99 S / 94 B (2026-12-05, #2985).
+        // The Core Audio tap helper's lifecycle and the per-platform answer
+        // to "can this machine record system audio" — what decides whether a
+        // meeting recording promises the other side of the call.
+        'src/main/system-audio-tap.ts': {
+          lines: 90,
+          functions: 90,
+          statements: 90,
+          branches: 84,
+        },
         // security-helpers.ts ~100 across the board.
         'src/main/security-helpers.ts': {
           lines: 92,

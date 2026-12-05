@@ -10,7 +10,7 @@ const h = vi.hoisted(() => {
   const binaries = new Map<string, Uint8Array>();
   const api = {
     app: {
-      supportsSystemAudio: vi.fn(async () => true),
+      supportsSystemAudio: vi.fn(async (): Promise<{ supported: true } | { supported: false; reason: string }> => ({ supported: true })),
       startSystemAudio: vi.fn(async () => ({ sampleRate: 48000, channels: 2 })),
       stopSystemAudio: vi.fn(async () => undefined),
       onSystemAudio: vi.fn(() => () => {}),
@@ -342,11 +342,25 @@ describe('meeting recordings: mic + system audio (#2731)', () => {
     rec.cancel();
   });
 
-  it('refuses before touching the mic where the OS cannot capture system audio', async () => {
-    h.api.app.supportsSystemAudio.mockResolvedValueOnce(false);
+  it('records the microphone alone, and says why, where the OS cannot capture system audio (#2985)', async () => {
+    h.api.app.supportsSystemAudio.mockResolvedValueOnce({ supported: false, reason: "Minerva can't record system audio on Windows yet." });
     await rec.start(() => null, { systemAudio: true });
-    expect(h.recorder.startRecording).not.toHaveBeenCalled();
-    expect(rec.error).toMatch(/macOS 14\.2/);
+    // A plain mic recording: no tap handed to the recorder, nothing failed.
+    expect(h.recorder.startRecording).toHaveBeenCalledWith({});
+    expect(rec.error).toBeNull();
+    expect(rec.meeting).toBe(false);
+    expect(rec.micOnlyReason).toBe("Minerva can't record system audio on Windows yet.");
+    rec.cancel();
+  });
+
+  it('forgets the mic-only line on the next recording where system audio works', async () => {
+    h.api.app.supportsSystemAudio.mockResolvedValueOnce({ supported: false, reason: 'System audio needs macOS 14.2 or later.' });
+    await rec.start(() => null, { systemAudio: true });
+    rec.cancel();
+    await rec.start(() => null, { systemAudio: true });
+    expect(rec.micOnlyReason).toBeNull();
+    expect(rec.meeting).toBe(true);
+    rec.cancel();
   });
 
   it('keeps the recording but says so when no system audio ever came through', async () => {

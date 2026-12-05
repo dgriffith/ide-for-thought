@@ -11,7 +11,7 @@ import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  createSystemAudioTaps, supportsSystemAudioCapture, audioTapPath, READY_TIMEOUT_MS, STOP_GRACE_MS,
+  createSystemAudioTaps, supportsSystemAudioCapture, systemAudioSupport, audioTapPath, READY_TIMEOUT_MS, STOP_GRACE_MS,
 } from '../../src/main/system-audio-tap';
 import { silenceLogTags } from '../helpers/quiet-logs';
 
@@ -63,6 +63,22 @@ describe('supportsSystemAudioCapture', () => {
   it('is off elsewhere: the helper is macOS-only', () => {
     expect(supportsSystemAudioCapture('win32', '10.0.26100')).toBe(false);
     expect(supportsSystemAudioCapture('linux', '6.8.0')).toBe(false);
+  });
+});
+
+describe('systemAudioSupport (#2985)', () => {
+  it('is supported on macOS 14.2+ with no reason to give', () => {
+    expect(systemAudioSupport('darwin', '24.6.0')).toEqual({ supported: true });
+  });
+
+  it('names the OS it has no capture path for, so the UI can say "microphone only" up front', () => {
+    expect(systemAudioSupport('win32', '10.0.26100')).toEqual({ supported: false, reason: "Minerva can't record system audio on Windows yet." });
+    expect(systemAudioSupport('linux', '6.8.0')).toEqual({ supported: false, reason: "Minerva can't record system audio on Linux yet." });
+    expect(systemAudioSupport('freebsd', '14.0')).toEqual({ supported: false, reason: "Minerva can't record system audio on this system yet." });
+  });
+
+  it('says what an older macOS lacks', () => {
+    expect(systemAudioSupport('darwin', '23.1.0')).toEqual({ supported: false, reason: 'System audio needs macOS 14.2 or later.' });
   });
 });
 
