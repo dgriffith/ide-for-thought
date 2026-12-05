@@ -924,7 +924,7 @@ remove it "once the full tree is clean". Nothing could report that the
 precondition had been met, because the step was green whether the tree
 improved or regressed.
 
-Clean isn't reachable today. The one remaining high is in the DMG maker's tree
+Clean isn't reachable today. One high is in the DMG maker's tree
 and reaches no user: `image-size` (GHSA-w3rx), where a patch exists at `>=2.0.3` but the
 installed 0.7.5 comes via `appdmg@0.6.6`, which declares `^0.7.4` and calls
 `require('image-size')(path, callback)` — 2.x is ESM-first, exports
@@ -933,6 +933,13 @@ override and reproducing appdmg's call gives `sizeOf is not a function`, so
 the fix breaks `pnpm build`'s DMG step. Same shape as the
 `plist>@xmldom/xmldom` entry in `pnpm-workspace.yaml`, but with no safe floor
 — 1.x is vulnerable too.
+Nineteen more are `node-tar` (re-blessed 2026-12-05), all fixed only in tar 8.
+Its one consumer is `node-gyp` 12 (the Node-headers download at the start of
+every native rebuild), which `require`s it and calls `tar.x` with a stream —
+a shape tar 8 dropped, so `node-gyp install` under the 8.x override throws
+`extract needs input or file`; reproduced, then held at `>=7.5.24 <8.0.0`,
+the last 7.x, which fixes the twentieth. Build tooling only; it never runs in
+the app.
 Three more, none with a patched version, left with Electron Forge 8 (re-blessed
 2026-10-06): two in `extract-zip` (Forge 8 and `@electron/fuses` 2 moved to
 `@electron-internal/extract-zip`) and `braces` (GHSA-vfj7), which arrived only
@@ -945,7 +952,7 @@ exists to catch. It fails on growth *and* on a fix (re-bless with
 
 When it fires and the advisory has a `patched` version, add a
 `pnpm-workspace.yaml` override — and verify with a real build rather than with
-`pnpm audit` going quiet. The `tar: '>=7.5.21'` and `plist>@xmldom/xmldom`
+`pnpm audit` going quiet. The `tar` and `plist>@xmldom/xmldom`
 entries there are the worked examples of why.
 
 **`release.yml` deliberately runs only `audit:prod`.** A build-tooling
@@ -1293,7 +1300,7 @@ untested ones sit in a `KNOWN_UNTESTED` list that may only shrink.
 
 ### The architecture ratchets are inventoried in `docs/architecture-ratchets.md` (#2262)
 
-`tests/architecture/` holds **56** tests that check the shape of the codebase
+`tests/architecture/` holds **57** tests that check the shape of the codebase
 rather than the behavior of any feature — the package-cycle check, the file-size
 budgets, the anti-pattern ratchets, the dialog-adoption ratchet, the two
 temp-project-fixture ratchets, the CI-workflow checks, and so on. Most of them

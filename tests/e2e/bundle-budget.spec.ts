@@ -23,11 +23,13 @@ import fs from 'node:fs';
 
 const ASSETS = path.resolve(__dirname, '..', '..', '.vite', 'renderer', 'main_window', 'assets');
 
-// The eager entry chunk is ~3.33MB today, dominated by CodeMirror (the editor —
-// the primary view, intentionally eager). The budget sits ~370KB above that:
-// enough headroom for ordinary growth, but below the smallest heavy lazy dep
-// (Tesseract/OCR ~0.45M, PDF.js ~0.49M, Mermaid ~0.58M), so any of them merging
-// back into the entry trips it. Bump it *deliberately* if honest growth trips it.
+// The eager entry chunk is ~3.64MB today (2026-12), dominated by CodeMirror (the
+// editor — the primary view, intentionally eager). The budget sits above that
+// but below the smallest heavy lazy dep (Tesseract/OCR ~0.45M, PDF.js ~0.49M,
+// Mermaid ~0.58M), so any of them merging back into the entry trips it. Bump it
+// *deliberately* if honest growth trips it. It also trips on the bundler: vite
+// 8.4.0 built the same tree to 3.99MB by duplicating shared chunks into the
+// entry, which is why package.json pins vite and dependabot ignores 8.4+ (#3097).
 const MAX_ENTRY_BYTES = 3_700_000;
 
 function assets(): string[] {

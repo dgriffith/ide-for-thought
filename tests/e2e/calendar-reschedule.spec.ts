@@ -96,7 +96,11 @@ test('Calendar events reschedule by pointer drag, by keyboard and by a typed dat
 
       await expect.poll(() => read('Kickoff'), { timeout: 10_000 }).toBe(kickoff(ymd(NEXT, 3)));
       await expect.poll(() => shownMonth(win)).toBe(ymd(NEXT));
-      await expect(cal.day(NEXT.year, NEXT.month, 3).locator('[data-calendar-event]')).toHaveCount(1, { timeout: 10_000 });
+      // Kickoff's event, not "one event": a week-spanning bar (Launch runs to a
+      // month-only end, drawn across every week of that month) is attached to
+      // the week's first cell, and the 3rd of a month is sometimes that cell —
+      // January 2027's 3rd is a Sunday, which is how this read 2 (#3097).
+      await expect(cal.day(NEXT.year, NEXT.month, 3).locator('[data-calendar-event][data-note-path="events/Kickoff.md"]')).toHaveCount(1, { timeout: 10_000 });
       await expect(cal.day(NEXT.year, NEXT.month, 3)).toBeFocused();
     });
 
