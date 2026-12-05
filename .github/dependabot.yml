@@ -75,6 +75,15 @@ updates:
       # import-bibtex tests green.
       - dependency-name: "@retorquere/bibtex-parser"
         versions: [">=13.0.8"]
+      # vite 8.4.0's rolldown update changed how shared modules are split: the
+      # renderer's eager entry chunk went from 3.64MB to 3.99MB on the same
+      # dependency tree (several shared `dist.js` chunks of 2–5KB became ~100KB
+      # copies each), tripping tests/e2e/bundle-budget.spec.ts' 3.70MB budget
+      # (#3097). That is 360KB more JavaScript parsed before first paint, not a
+      # heavy dependency merging back, so package.json pins 8.3.6. Drop the
+      # entry and the pin when a release builds the entry back under budget.
+      - dependency-name: "vite"
+        versions: [">=8.4.0"]
 
   # ── GitHub Actions themselves ────────────────────────────────────────────
   # The workflows pin actions by major tag (actions/checkout@v4, …); those

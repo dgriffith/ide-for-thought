@@ -52,6 +52,15 @@ overrides:
   '@comunica/query-sparql-rdfjs-lite': '$@comunica/query-sparql-rdfjs'
   '@comunica/utils-bindings-factory': '$@comunica/query-sparql-rdfjs'
   fast-uri: '>=3.1.4' # GHSA set — host-confusion / SSRF / path-traversal via malformed URIs
+  # GHSA-37g9-w4hg-h9qr — memory exhaustion via unbounded automatic pong
+  # responses (2026-12). openai and @google/genai both declare `ws ^8.21.0`, so
+  # the patched floor is inside their range; held inside 8.x.
+  ws: '>=8.23.0 <9.0.0'
+  # GHSA-w3gc-668g-rf8f — command injection on Windows when the command isn't a
+  # plain program name (2026-12). The 7.x line is the app's own direct dep,
+  # bumped in package.json; this is the 6.x copy under execa@1 (dev tooling),
+  # held inside 6.x.
+  'cross-spawn@6': '>=6.0.10 <7.0.0'
   browserslist: '>=4.28.7' # unbounded memory growth + prototype-write crash
   baseline-browser-mapping: '>=2.11.0' # GHSA-w5vr-8v7q-w6rv — process termination DoS
   # #2154's major-version bump: all three direct consumers (@electron/node-gyp,
@@ -60,7 +69,15 @@ overrides:
   # `pnpm build` (electron-forge make, which exercises @electron/rebuild's
   # actual native-module extraction — the real call site) before landing,
   # not just `pnpm audit` going quiet. Fixes 12 advisories incl. 1 critical.
-  tar: '>=7.5.21'
+  # Held INSIDE 7.x (2026-12): node-gyp 12 is now tar's only consumer and
+  # still `require('tar')`s it as `tar.x(opts)` with a stream; tar 8 changed
+  # that call's shape, and `node-gyp install` (the Node-headers download every
+  # native rebuild starts with) throws "extract needs input or file". Tried
+  # and reproduced before settling here. 7.5.24 is the last 7.x and fixes one
+  # of the 20 node-tar advisories published 2026-12; the other 19 are blessed
+  # in build/audit-baseline.json with this as their reason (see CLAUDE.md →
+  # *Dependency advisories*). Drop the `<8.0.0` when node-gyp moves to tar 8.
+  tar: '>=7.5.24 <8.0.0'
   # undici advisories published 2026-09-29 (GHSA-rfgv-xxqx-mfg5 WebSocket
   # subprotocol DoS, GHSA-w293-vg96-wgc3 BalancedPool TLS-validation bypass,
   # GHSA-vp8m-p9jh-q5pm interceptor cache poisoning), and GHSA-xjj6-f33q-929c

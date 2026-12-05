@@ -1,13 +1,146 @@
 {
   "_comment": "High/critical advisories in the FULL dependency tree, accepted as of the date below (#2249). The shipped surface (`pnpm audit --prod`) is blocking and separately clean — everything here is build/dev tooling that never reaches a user. This gate fails when the set GROWS, and when it SHRINKS (re-bless so the win is held). Tracks advisory ids, not a count: a count passes when one advisory is fixed and another appears. Re-bless with `node scripts/check-audit.mjs --update`.",
-  "blessed": "2026-10-06",
+  "blessed": "2026-12-05",
   "advisories": [
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imba",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve out",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node ",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "patched": ">=8.0.2"
+    },
+    {
+      "id": "GHSA-9239-v992-p74f",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative ",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, b",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlink",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backsl",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path ove",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing reco",
+      "patched": ">=8.0.0"
+    },
     {
       "id": "GHSA-w3rx-r6r6-pgpr",
       "module": "image-size",
       "severity": "high",
       "title": "image-size: ICNS parser allows denial of service through an infinite loop",
       "patched": ">=2.0.3"
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and ",
+      "patched": ">=8.0.0"
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "module": "tar",
+      "severity": "high",
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath de",
+      "patched": ">=8.0.0"
     }
   ]
 }
