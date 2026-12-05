@@ -12,7 +12,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 
 const WIN = process.platform === 'win32';
 
@@ -31,7 +31,7 @@ describe.skipIf(!WIN)('a .cmd shim gets its arguments intact (#2980)', () => {
     ];
     const child = spawn('echoargs', hostile, { env: { ...process.env, PATH: `${dir};${process.env.PATH ?? ''}` } });
     let out = '';
-    child.stdout!.on('data', (d: Buffer) => { out += d.toString('utf-8'); });
+    child.stdout.on('data', (d: Buffer) => { out += d.toString('utf-8'); });
     const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
     expect(code).toBe(0);
     expect(JSON.parse(out)).toEqual(hostile);
