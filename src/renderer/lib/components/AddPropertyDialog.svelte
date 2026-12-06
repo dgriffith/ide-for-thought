@@ -57,7 +57,6 @@
 </script>
 
 <Dialog width={460} zIndex="var(--z-spawned)" onClose={onCancel} titleId="add-property-title">
-  {#snippet eyebrow()}Property{/snippet}
   {#snippet title()}{message}{/snippet}
   {#snippet body()}
     <div class="body-inner">

@@ -80,8 +80,8 @@ test('the root folder\'s menu has Copy Path, Open In, View Objects and history',
       await rootRow.click({ button: 'right' });
       await menu.getByRole('button', { name: 'View Local History…', exact: true }).click();
       const title = win.locator('#multi-file-history-title');
-      await expect(title).toHaveText(/^\d+ notes in selection$/, { timeout: 10_000 });
-      const n = Number((await title.textContent())!.match(/^\d+/)![0]);
+      await expect(title).toHaveText(/^Local History for \d+ notes$/, { timeout: 10_000 });
+      const n = Number((await title.textContent())!.match(/\d+/)![0]);
       expect(n).toBeGreaterThanOrEqual(3); // the fixture's notes plus the two seeded here
     });
   } finally {

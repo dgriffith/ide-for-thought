@@ -52,7 +52,6 @@
 </script>
 
 <Dialog width={460} zIndex="var(--z-spawned)" onClose={onCancel} titleId="prompt-dialog-title">
-  {#snippet eyebrow()}Input{/snippet}
   {#snippet title()}{message}{/snippet}
   {#snippet body()}
     <input

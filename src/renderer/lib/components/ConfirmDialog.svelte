@@ -53,7 +53,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={440} zIndex="var(--z-spawned)" onClose={onCancel} titleId="confirm-dialog-title">
-    {#snippet eyebrow()}Confirm action{/snippet}
     {#snippet title()}{message}{/snippet}
     {#snippet body()}
       {#if code !== undefined || !hideDontAskAgain}

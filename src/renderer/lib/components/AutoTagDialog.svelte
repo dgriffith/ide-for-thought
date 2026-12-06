@@ -35,7 +35,6 @@
 </script>
 
 <Dialog width={460} onClose={onCancel} titleId="auto-tag-title">
-  {#snippet eyebrow()}Auto-tag · {tags.length} {tags.length === 1 ? 'suggestion' : 'suggestions'}{/snippet}
   {#snippet title()}Review tags{/snippet}
   {#snippet subtitle()}for <code>{relativePath}</code>{/snippet}
   {#snippet body()}

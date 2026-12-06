@@ -63,7 +63,6 @@
 </script>
 
 <Dialog width={520} onClose={onCancel} titleId="ask-parallel-title">
-  {#snippet eyebrow()}Ask in parallel{/snippet}
   {#snippet title()}Ask this several ways at once{/snippet}
   {#snippet subtitle()}Each way is a branch of this conversation. Their answers come back side by side, and you can carry on here or in any branch.{/snippet}
   {#snippet body()}

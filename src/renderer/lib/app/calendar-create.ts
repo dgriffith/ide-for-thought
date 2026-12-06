@@ -58,7 +58,7 @@ export async function createCalendarEvent(req: CreateEventRequest): Promise<stri
   const { start, end } = valuesFor(dateProp?.type, req.start, req.dates.endProperty === null ? null : req.end);
   const values: Record<string, string> = { [req.dates.dateProperty]: start };
   if (req.dates.endProperty !== null && end !== null) values[req.dates.endProperty] = end;
-  return createTypedNote({ type: req.type, catalog: req.catalog, values, cause: req.cause, eyebrow: 'New event', noun: 'event' });
+  return createTypedNote({ type: req.type, catalog: req.catalog, values, cause: req.cause, subtitle: 'New event', noun: 'event' });
 }
 
 export interface CreateTypedNoteRequest {
@@ -69,8 +69,8 @@ export interface CreateTypedNoteRequest {
   values: Record<string, string>;
   /** Local History's cause: "Created by Calendar". */
   cause?: string | undefined;
-  /** The type picker's eyebrow ("New event"). */
-  eyebrow: string;
+  /** The line under the type picker's title ("New event"). */
+  subtitle: string;
   /** What it's called in the announcements ("event"). */
   noun: string;
 }
@@ -87,7 +87,7 @@ export async function createTypedNote(req: CreateTypedNoteRequest): Promise<stri
   const byId = new Map(req.catalog.map((t) => [t.id, t] as const));
   const subtypes = req.catalog.filter((t) => t.id !== req.type.id && inheritsFrom(t.id, req.type.id, byId));
   const type = subtypes.length > 0
-    ? await dialogs.showTypePicker([req.type, ...subtypes], { eyebrow: req.eyebrow, title: 'Which type is it?', apply: 'choose' })
+    ? await dialogs.showTypePicker([req.type, ...subtypes], { subtitle: req.subtitle, title: 'Which type is it?', apply: 'choose' })
     : req.type;
   if (!type) return null;
   const title = (await dialogs.showPrompt(`New ${type.label} — title:`))?.trim();

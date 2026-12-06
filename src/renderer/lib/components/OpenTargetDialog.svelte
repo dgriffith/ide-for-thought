@@ -41,7 +41,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={480} zIndex="var(--z-spawned)" onClose={onCancel} titleId="open-target-title">
-    {#snippet eyebrow()}Open thoughtbase{/snippet}
     {#snippet title()}{message}{/snippet}
     {#snippet body()}
       <div class="choices">

@@ -38,8 +38,6 @@
   // The sections are a registry (#2626): `settings/sections.ts`.
   type TabId = SettingsTabId;
   const SECTION_BY_ID = new Map(SETTINGS_SECTIONS.map((t) => [t.id, t] as const));
-  const GROUP_LABEL = new Map(SETTINGS_GROUPS.map((g) => [g.id, g.label] as const));
-
   const settings = getSettingsStore();
   // Intentional one-time seed from `initialTab`; dialog is short-lived and keyed.
   // svelte-ignore state_referenced_locally
@@ -238,9 +236,7 @@
       <section class="panel">
         {#if activeSection}
           <div class="panel-header">
-            <div class="panel-eyebrow">{GROUP_LABEL.get(activeSection.group) ?? ''}</div>
             <h3 class="panel-title">{activeSection.label}</h3>
-            <p class="panel-sub">{activeSection.sub}</p>
           </div>
           <activeSection.component {...activeSection.props(host)} />
         {/if}
@@ -390,20 +386,12 @@
     gap: 14px;
   }
 
-  /* Per-panel header — mono eyebrow + display-serif H1 + sub line.
-     Matches the §10 header pattern. */
+  /* Per-panel header: the display-serif title alone. The group label is
+     the nav's, and the section's keyword line already sits under its tab. */
   .panel-header {
     margin-bottom: 8px;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
-  }
-  .panel-eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--text-faint);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 4px;
   }
   .panel-title {
     margin: 0;
@@ -413,11 +401,6 @@
     letter-spacing: -0.01em;
     line-height: 1.15;
     color: var(--text);
-  }
-  .panel-sub {
-    margin: 4px 0 0;
-    font-size: 12.5px;
-    color: var(--text-muted);
   }
 
   .btn:disabled {
