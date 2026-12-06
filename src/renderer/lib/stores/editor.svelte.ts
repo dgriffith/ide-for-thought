@@ -292,22 +292,26 @@ function buildEditorStore() {
   /**
    * Open (or refocus) the whole-thoughtbase graph (#2958). One such tab; with
    * `focus`, it centres on that note ("Show in Graph", a note's own graph
-   * from the sidebar, #3056) at `depth` (default 1), else it keeps what the
-   * tab had.
+   * from the sidebar, #3056) at `depth` (default 1); with `folder`, it shows
+   * that folder's notes ("Show in Graph" on a folder, #3109) — the folder
+   * filter set, the focus and the type and tag filters cleared, the legend
+   * and pins kept; else it keeps what the tab had.
    */
-  function openGraph(opts?: { focus?: string; depth?: number; groupId?: string }) {
+  function openGraph(opts?: { focus?: string; depth?: number; folder?: string; groupId?: string }) {
     const focus = opts?.focus ? { focus: opts.focus, depth: opts.depth ?? 1 } : {};
+    const scope = opts?.folder !== undefined ? { folder: opts.folder, type: null, tag: null, focus: null, depth: null } : {};
+    const narrowed = !!opts?.focus || opts?.folder !== undefined;
     const found = locateTab((t) => isGraph(t) && !!t.whole);
     if (found) {
       const tab = found.group.tabs[found.index] as GraphTab;
-      if (opts?.focus) tab.graph = { ...(tab.graph ?? NEW_GRAPH_STATE), ...focus, camera: null };
+      if (narrowed) tab.graph = { ...(tab.graph ?? NEW_GRAPH_STATE), ...scope, ...focus, camera: null };
       focusExistingTab(found);
       schedulePersistTabs();
       return;
     }
     const grp = resolveGroup(opts?.groupId);
     activeGroupId = grp.id;
-    grp.tabs.push({ type: 'graph', relativePath: '', depth: 1, whole: true, graph: { ...NEW_GRAPH_STATE, ...focus } });
+    grp.tabs.push({ type: 'graph', relativePath: '', depth: 1, whole: true, graph: { ...NEW_GRAPH_STATE, ...scope, ...focus } });
     grp.activeIndex = grp.tabs.length - 1;
     schedulePersistTabs();
   }

@@ -3,6 +3,7 @@
   import FileTree from './FileTree.svelte';
   import Icon from './Icon.svelte';
   import FolderViewObjectsMenu from './FolderViewObjectsMenu.svelte';
+  import FolderViewMenu from './FolderViewMenu.svelte';
   import OpenInMenu from './OpenInMenu.svelte';
   import TypeIcon from './TypeIcon.svelte';
   import { objectTypesStore } from '../stores/object-types.svelte';
@@ -370,6 +371,9 @@
       <OpenInMenu path={contextMenu.target} onDone={() => { contextMenu = null; }} />
       {#if contextMenu.targetIsDir}
         <FolderViewObjectsMenu folder={contextMenu.target} onDone={() => { contextMenu = null; }} />
+        <!-- The folder's notes, typed or not (#3109): any layout that needs no properties, and the whole graph narrowed to the folder. -->
+        <FolderViewMenu folder={contextMenu.target} onDone={() => { contextMenu = null; }} />
+        <button onclick={() => { getEditorStore().openGraph({ folder: contextMenu!.target! }); contextMenu = null; }}>Show in Graph</button>
       {/if}
       {#if onAddTag || onRemoveTag || onAddProperty || onRemoveProperty || onFormat}
         <div class="separator"></div>

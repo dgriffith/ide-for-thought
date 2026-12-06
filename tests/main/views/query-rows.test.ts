@@ -127,3 +127,23 @@ describe('the cap (#2944)', () => {
     expect(r.truncated).toBe(true);
   });
 });
+
+describe('a folder\'s view (#3109)', () => {
+  it('lists the notes under the folder, typed or not, as rows that name them; the root lists every note', async () => {
+    const { folderViewSource } = await import('../../../src/shared/views/folder-view');
+    const src = folderViewSource('tasks');
+    if (src.kind !== 'query') throw new Error('expected an inline query');
+    const r = await queryViewRows(project.ctx, src.query, src.language, { note: src.note });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.schema.noteColumn).toBe('note');
+    expect(r.schema.columns).toEqual([]);
+    expect(r.rows.map((x) => x.path).sort()).toEqual(['tasks/Fix gate.md', 'tasks/Mow.md', 'tasks/Paint shed.md']);
+    expect(r.rows.find((x) => x.path === 'tasks/Paint shed.md')).toMatchObject({ title: 'Paint the shed', tags: ['garden'] });
+
+    const root = folderViewSource('');
+    if (root.kind !== 'query') throw new Error('expected an inline query');
+    const all = await queryViewRows(project.ctx, root.query, root.language, { note: root.note });
+    if (!all.ok) throw new Error(all.error);
+    expect(all.rows.map((x) => x.path).sort()).toEqual(['Ann.md', 'tasks/Fix gate.md', 'tasks/Mow.md', 'tasks/Paint shed.md']);
+  });
+});
