@@ -710,10 +710,11 @@ jobs:
   # every test has passed. release.yml's build-linux carries the same pin for
   # the same reason; move both back to ubuntu-latest together, once the rpm
   # maker handles the new layout.
+  # Required since 2026-12-06 (#2179): green on main from 2026-11-10 on, the one
+  # red run being the ubuntu-26.04 rpm break #3098 pinned away.
   e2e-linux:
-    name: e2e on Linux (advisory)
+    name: e2e on Linux
     runs-on: ubuntu-24.04
-    continue-on-error: true
     timeout-minutes: 40
 
     steps:
@@ -842,7 +843,7 @@ jobs:
   # The Windows package (#2181, epic #2200): built, fuse-checked, smoke-booted,
   # made into its Squirrel installer, installed the way a user would, used,
   # and uninstalled, on every PR, so a Windows packaging regression shows here
-  # and not on release day. Advisory while it settles, like e2e-linux:
+  # and not on release day. Advisory while it settles, as e2e-linux was:
   # `continue-on-error` keeps the run green for release.yml's gate (#2371),
   # and branch-ruleset.test.ts lists it as not required.
   #
