@@ -3,12 +3,13 @@
    * The Notes panel's menu for the thoughtbase root — right-click the root
    * row or the empty space below the tree. It offers the folder actions that
    * make sense for the root (path ''): Paste, New Note/Folder, Copy Path, Open
-   * In, View Objects, Label Version, View Local History. It leaves out the ones
+   * In, View Objects, View Folder as, Label Version, View Local History. It leaves out the ones
    * that would act on every note at once (tags, properties, Format) or on the
    * thoughtbase itself (Rename, Delete). Sidebar positions and dismisses it.
    */
   import OpenInMenu from './OpenInMenu.svelte';
   import FolderViewObjectsMenu from './FolderViewObjectsMenu.svelte';
+  import FolderViewMenu from './FolderViewMenu.svelte';
   import { getNotebaseStore } from '../stores/notebase.svelte';
 
   interface Props {
@@ -40,6 +41,7 @@
   <button onclick={run(() => { void navigator.clipboard.writeText(meta.rootPath); })}>Copy Path</button>
   <OpenInMenu {onDone} />
   <FolderViewObjectsMenu folder="" label={meta.name} {onDone} />
+  <FolderViewMenu folder="" label={meta.name} {onDone} />
   {#if onLabelVersion || onViewHistory}
     <div class="separator"></div>
   {/if}

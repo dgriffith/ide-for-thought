@@ -246,6 +246,14 @@ describe('the graph tab, focused on a note (#2958, #3056)', () => {
     expect(graphOf()).toMatchObject({ graph: { focus: 'b.md', depth: 1 } });
   });
 
+  it('openGraph with a folder shows that folder: the folder filter set, the focus and the type and tag filters cleared (#3109)', () => {
+    editor.openGraph({ focus: 'a.md', depth: 2 });
+    editor.setGraphState({ tag: 'x', hideOrphans: true });
+    editor.openGraph({ folder: 'trip/prague' });
+    expect(editor.tabs).toHaveLength(1);
+    expect(graphOf()).toMatchObject({ graph: { folder: 'trip/prague', focus: null, depth: null, type: null, tag: null, hideOrphans: true } });
+  });
+
   it('setGraphState changes the tab it was changed in', () => {
     editor.openGraph();
     const tab = graphOf()!;
