@@ -16,7 +16,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
-import { resolveResourcesRoot, bundledResourcesRoot } from '../../src/main/bundled-resources';
+import { resolveResourcesRoot, bundledResourcesRoot, resolveIsPackaged } from '../../src/main/bundled-resources';
 
 const REPO = path.resolve(__dirname, '..', '..');
 // The macOS layout, judged with POSIX paths on every host (#2180): the
@@ -117,5 +117,17 @@ describe('bundledResourcesRoot', () => {
     } finally {
       cwd.mockRestore();
     }
+  });
+});
+
+describe('resolveIsPackaged (#2186)', () => {
+  const mac = path.posix;
+  it('is packaged when the module is inside resourcesPath or an app.asar', () => {
+    expect(resolveIsPackaged({ resourcesPath: '/Applications/Minerva.app/Contents/Resources', moduleDir: '/Applications/Minerva.app/Contents/Resources/app.asar/.vite/build', pathImpl: mac })).toBe(true);
+    expect(resolveIsPackaged({ resourcesPath: undefined, moduleDir: '/opt/Minerva/resources/app.asar/.vite/build', pathImpl: mac })).toBe(true);
+  });
+  it('is not packaged for a checkout, even with the dev Electron\'s own resourcesPath set', () => {
+    expect(resolveIsPackaged({ resourcesPath: '/repo/node_modules/electron/dist/Electron.app/Contents/Resources', moduleDir: '/repo/.vite/build', pathImpl: mac })).toBe(false);
+    expect(resolveIsPackaged({ resourcesPath: undefined, moduleDir: '/repo/.vite/build', pathImpl: mac })).toBe(false);
   });
 });

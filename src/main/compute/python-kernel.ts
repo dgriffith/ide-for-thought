@@ -169,6 +169,7 @@ async function spawnKernel(rootPath: string): Promise<KernelState> {
     projectRoot: resolveRealPath(rootPath),
     homeDir: resolveRealPath(os.homedir()),
   });
+  logger('compute').info(`kernel sandbox: ${launch.sandbox}`);
   // RPC server up first so the kernel can connect on first import.
   const rpc = await startRpcServer(rootPath);
   const proc = spawn(launch.command, launch.args, {

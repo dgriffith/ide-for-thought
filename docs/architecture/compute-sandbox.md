@@ -182,19 +182,59 @@ removed. On the ship platform the kernel **fails closed**:
   **compute refuses to run** — the cell returns a clear "compute is unavailable:
   the macOS sandbox could not start" error rather than silently running
   unsandboxed. No boundary → no execution.
-- On **non-darwin** (dev/CI only — we ship macOS), there is no macOS sandbox to
-  apply, so the interpreter runs directly. This is a development convenience,
-  not a fallback: a shipping macOS build always sandboxes-or-refuses.
+- On **Linux** (#2186) the boundary is bubblewrap (`bwrap`, below), and a
+  **packaged** build fails closed the same way: `bwrap` missing or refused
+  (user namespaces disabled, a container without the capability) → "compute
+  is unavailable … install the bubblewrap package". The `.deb` and `.rpm`
+  declare the dependency, so a normal install has it. A checkout or CI without
+  `bwrap` runs the interpreter directly, with one `[compute]` warning — a
+  development convenience, never what a shipped build does.
+- On **Windows** (#2187) there is no OS sandbox yet; the interpreter runs
+  directly behind the in-process socket guard and the environment allowlist,
+  and Settings says so beside the network toggle.
 - Rationale: fail-closed is the strongest guarantee. The cost — compute breaking
   on an environment quirk — is bounded because `sandbox-exec` is present on every
   current macOS; the realistic trigger is a future OS removal, at which point
   refusing is the correct conservative behavior until the XPC-helper path (P3)
   lands.
 
+## Linux: bubblewrap (#2186)
+
+The same three rules, from `bwrap` (`buildBwrapArgs` in `sandbox.ts`):
+
+- **Filesystem** — `--ro-bind / /` makes the whole root read-only, then the
+  project root and the temp dirs (`/tmp`, `os.tmpdir()`) are bound writable on
+  top, with a fresh `--dev /dev` and `--proc /proc`. Mounts stack in order, so
+  the writable binds come after the root and the masks after the binds.
+- **Secrets** — each `LINUX_HOME_READ_DENYLIST` entry that exists is masked: a
+  directory by an empty `--tmpfs`, a file by `--ro-bind /dev/null`. The list is
+  the macOS one's portable half plus where Linux keeps the same things
+  (`.mozilla`, `.pki`, gnome-keyring's and KWallet's stores, `.var/app`);
+  Chromium-family profiles are under `.config`, already listed. Only entries
+  that exist are mounted — bwrap can't create a mount point on the read-only
+  root — so the probe is injected and tested.
+- **Network** — `--unshare-net` unless the setting allows network: a new
+  network namespace with no interfaces, inherited by every child. **Loopback is
+  gone too**: bwrap can't bring `lo` up in the namespace, so a cell can't reach
+  a local service while network is off. Stricter than Seatbelt's
+  `localhost:*` carve-out; Settings says so on Linux. The kernel's RPC channel
+  is a unix socket under temp, which a network namespace doesn't touch.
+
+Two bwrap details carry the rest: `--die-with-parent`, so a kernel can't
+outlive main; and **no `--unshare-pid`**, so bwrap has nothing to reap and
+execs the interpreter in place — the spawned pid *is* python, and stdio and
+`SIGINT` (the interrupt, #2189) reach it directly. The integration test checks
+that last property, since it is easy to lose by adding a flag.
+
+Availability is probed once per process with the real mount shape around
+`/bin/true` (`BWRAP_PROBE_ARGS`): a present binary can still be refused.
+
 ## Testing
 
-macOS-only integration tests (skip on non-darwin CI, mirroring
-`tests/main/compute/python-library.test.ts`'s `skipIfNoPython`):
+macOS integration tests (skip on non-darwin CI, mirroring
+`tests/main/compute/python-library.test.ts`'s `skipIfNoPython`), and their
+Linux twin `sandbox-linux-integration.test.ts`, which `ci.yml`'s Linux test
+job installs bubblewrap for and whose gate hard-asserts there:
 
 - With `allowNetwork` forced on, network is **still denied at the OS level**
   when the sandbox says so (proves the boundary, not just the in-kernel guard).

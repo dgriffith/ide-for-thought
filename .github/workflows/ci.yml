@@ -256,6 +256,11 @@ jobs:
 
       # As on lint-and-test (#2056). Ubuntu's system Python is PEP 668
       # "externally managed" too; this VM is discarded after the job.
+      # bubblewrap is the compute kernel's OS sandbox on Linux (#2186), and
+      # sandbox-linux-integration.test.ts hard-asserts under CI that it can run
+      # here — a boundary that quietly skipped would look like a pass.
+      - name: Install bubblewrap for the compute sandbox tests
+        run: sudo apt-get install -y -qq bubblewrap
       - name: Install Python packages for compute rich-output tests
         run: pip3 install --quiet --break-system-packages pandas matplotlib pillow
 

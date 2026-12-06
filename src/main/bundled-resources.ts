@@ -87,6 +87,28 @@ export function resolveResourcesRoot(env: ResourcesEnv): string {
   return p.join(moduleDir, '..', '..', 'resources');
 }
 
+/**
+ * Whether this code was loaded from a packaged app (#2186) — the same signal
+ * `resolveResourcesRoot` reads, by the same reasoning: `app.isPackaged` isn't
+ * there for the CLI or the worker. The compute sandbox fails closed only in a
+ * packaged build; a checkout and CI may run the kernel unsandboxed where the
+ * OS sandbox is missing.
+ */
+export function resolveIsPackaged(env: ResourcesEnv): boolean {
+  const p = env.pathImpl ?? path;
+  const moduleDir = p.resolve(env.moduleDir);
+  if (env.resourcesPath && isWithin(p, p.resolve(env.resourcesPath), moduleDir)) return true;
+  return moduleDir.split(p.sep).indexOf('app.asar') > 0;
+}
+
+/** `resolveIsPackaged` for the running process. */
+export function isPackagedBuild(): boolean {
+  return resolveIsPackaged({
+    resourcesPath: (process as { resourcesPath?: string }).resourcesPath,
+    moduleDir: __dirname,
+  });
+}
+
 /** Absolute path to the bundled `resources/` dir for the running process. */
 export function bundledResourcesRoot(): string {
   return resolveResourcesRoot({
