@@ -230,7 +230,6 @@
 </script>
 
 <Dialog width={640} onClose={onClose} titleId="publish-title">
-  {#snippet eyebrow()}Publish{/snippet}
   {#snippet title()}Publish to Web{/snippet}
   {#snippet subtitle()}Push an export to a git remote (e.g. a static site to GitHub Pages) or upload it
     to an S3 / S3-compatible bucket (Amazon S3, Cloudflare R2, Backblaze B2, MinIO, …).{/snippet}

@@ -21,12 +21,14 @@
      *  hides the item entirely — keeps the bar tidy for unlinked
      *  notes; we'll revisit if anyone wants the affirmative signal. */
     backlinkCount?: number;
-    /** Whether the active note has unsaved changes. Drives the
-     *  saved-state cue on the left (§7.3). When unset the cue is
-     *  hidden (e.g. on a query tab with no save concept). */
+    /** Whether the active note has unsaved changes. Shows the "unsaved"
+     *  cue on the left; a saved note shows nothing, the same rule as the
+     *  backlink count above — saved is the normal state, not a state
+     *  change. When unset the cue is hidden (a query tab has no save
+     *  concept). */
     isDirty?: boolean;
-    /** True when an active note tab exists. Lets us hide the saved
-     *  cue entirely when no editable file is open. */
+    /** True when an active note tab exists. Keeps the cue off when no
+     *  editable file is open. */
     hasActiveNote?: boolean;
     onGotoLine: () => void;
     /** Pick a theme directly (#1139) — replaces the old blind cycle on click. */
@@ -100,16 +102,11 @@
       <span class="rule" aria-hidden="true"></span>
       <span class="status-item faint">{cursor.selectionLength} selected</span>
     {/if}
-    {#if hasActiveNote}
+    {#if hasActiveNote && isDirty}
       <span class="rule" aria-hidden="true"></span>
-      <span class="status-item" class:faint={!isDirty}>
-        {#if isDirty}
-          <Icon name="dot" size={11} color="var(--accent)" />
-          unsaved
-        {:else}
-          <Icon name="check" size={11} color="var(--sage)" />
-          saved
-        {/if}
+      <span class="status-item">
+        <Icon name="dot" size={11} color="var(--accent)" />
+        unsaved
       </span>
     {/if}
   </div>

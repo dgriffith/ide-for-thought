@@ -85,7 +85,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={720} onClose={onCancel} titleId="mine-references-title">
-    {#snippet eyebrow()}Review references · {refs.length} {refs.length === 1 ? 'candidate' : 'candidates'}{/snippet}
     {#snippet title()}Mine references from "{parentTitle}"{/snippet}
     {#snippet subtitle()}
       Each accepted reference becomes a stub source linked from
@@ -95,7 +94,7 @@
     {#snippet body()}
       {#if refs.length === 0}
         <div class="empty">
-          The LLM didn't find any references it could parse. If the
+          Minerva didn't find any references it could parse. If the
           paper has a References section, the formatting may be too
           irregular for first-pass extraction.
         </div>

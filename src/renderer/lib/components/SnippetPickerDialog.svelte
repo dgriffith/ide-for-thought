@@ -68,7 +68,6 @@
 </script>
 
 <Dialog width={460} zIndex="var(--z-spawned)" onClose={onCancel} titleId="snippet-picker-title">
-  {#snippet eyebrow()}Insert{/snippet}
   {#snippet title()}Insert Template{/snippet}
   {#snippet body()}
     <input

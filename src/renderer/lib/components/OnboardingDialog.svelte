@@ -81,7 +81,6 @@
       <div class="brand-top">
         <Icon name="minervaMark" size={64} color="var(--accent)" />
         <div class="wordmark">Minerva</div>
-        <div class="tagline">Software for superhumans</div>
       </div>
       <blockquote class="epigraph">
         <p>“The owl of Minerva spreads her wings only with the falling of the dusk.”</p>
@@ -92,7 +91,6 @@
     <!-- Right form -->
     <div class="form-panel">
       <header class="form-header">
-        <div class="eyebrow">New thoughtbase · step 1 of 1</div>
         <h1 id="onboarding-title" class="title">What would you like to think about?</h1>
         <p class="lede">
           I'll draft a starter set of linked notes — an index plus a handful of
@@ -152,7 +150,6 @@
 
       <footer class="footer">
         <button class="btn primary" disabled={!canSubmit} onclick={handleAccept}>
-          <Icon name="sparkle" size={12} />
           Draft my thoughtbase
         </button>
         <button class="btn secondary" onclick={handleDecline}>I'll start from scratch</button>
@@ -234,13 +231,6 @@
     line-height: 1;
     color: var(--text);
   }
-  .tagline {
-    font-family: var(--font-display);
-    font-style: italic;
-    color: var(--text-muted);
-    font-size: 13px;
-    margin-top: 4px;
-  }
   .epigraph {
     position: relative;
     margin: 0;
@@ -271,14 +261,6 @@
     gap: 22px;
     min-width: 0;
     overflow: auto;
-  }
-  .form-header .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--accent);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    margin-bottom: 8px;
   }
   .title {
     margin: 0;

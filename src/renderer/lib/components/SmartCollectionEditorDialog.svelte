@@ -14,7 +14,6 @@
   import { api } from '../ipc/client';
   import type { SmartCollection, SmartCollectionPredicate, TagInfo, ReadStatus } from '../../../shared/types';
   import Icon from './Icon.svelte';
-  import Eyebrow from './ui/Eyebrow.svelte';
 
   const READ_STATUS_OPTIONS: { value: ReadStatus; label: string }[] = [
     { value: 'unread', label: 'Unread' },
@@ -134,7 +133,7 @@
 <div class="overlay" onkeydown={handleKeydown} onmousedown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label={mode === 'create' ? 'New smart collection' : 'Edit smart collection'}>
     <header class="card-header">
-      <div class="eyebrow-row"><Eyebrow>{mode === 'create' ? 'New smart collection' : 'Edit smart collection'}</Eyebrow></div>
+      <h2 class="title">{mode === 'create' ? 'New smart collection' : 'Edit smart collection'}</h2>
       <input
         bind:this={nameInputEl}
         type="text"
@@ -245,8 +244,12 @@
     overflow: hidden;
   }
   .card-header { padding: 18px 22px 12px; }
-  .eyebrow-row {
-    margin-bottom: 8px;
+  .title {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
   }
   .name-input {
     width: 100%;

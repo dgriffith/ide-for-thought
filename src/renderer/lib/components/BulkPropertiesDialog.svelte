@@ -178,7 +178,6 @@
 {/snippet}
 
 <Dialog width={540} onClose={onCancel} titleId="bulk-properties-title">
-  {#snippet eyebrow()}Properties{/snippet}
   {#snippet title()}Edit properties of {noun}{/snippet}
   {#snippet subtitle()}
     {#if model.sharedType}

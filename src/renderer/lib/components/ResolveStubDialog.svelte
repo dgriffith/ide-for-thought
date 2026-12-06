@@ -62,7 +62,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={640} onClose={onCancel} titleId="resolve-stub-title">
-    {#snippet eyebrow()}Resolve stub · {candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'}{/snippet}
     {#snippet title()}Match "{stubTitle}" to a DOI{/snippet}
     {#snippet subtitle()}
       Pick the candidate that best matches your stub. The chosen

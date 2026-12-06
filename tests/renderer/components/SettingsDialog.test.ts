@@ -88,10 +88,10 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('SettingsDialog shell (#1600)', () => {
   it('renders the dialog and lands on the Editor tab, loading settings on mount', async () => {
     render(SettingsDialog, props());
-    // Dialog chrome + default panel header (eyebrow group "Workspace" + title).
+    // Dialog chrome + default panel header (the section title alone).
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Editor', level: 3 })).toBeTruthy();
-    // "Workspace" shows both as the nav group label and the active panel eyebrow.
+    // "Workspace" is the nav group label.
     expect(screen.getAllByText('Workspace').length).toBeGreaterThanOrEqual(1);
     // The Editor child panel is mounted (its "Word wrap" toggle is present).
     expect(screen.getByText('Word wrap')).toBeTruthy();
@@ -106,8 +106,7 @@ describe('SettingsDialog shell (#1600)', () => {
   it('renders all four settings groups with their tab labels', () => {
     render(SettingsDialog, props());
     for (const group of ['Workspace', 'Authoring', 'Ingest & compute', 'AI']) {
-      // Group labels appear in the nav (and, for the active tab's group, as the
-      // panel eyebrow too), so assert at least one match rather than exactly one.
+      // Group labels appear in the nav; assert at least one match.
       expect(screen.getAllByText(group).length).toBeGreaterThanOrEqual(1);
     }
     // A tab from a non-default group is present in the nav.

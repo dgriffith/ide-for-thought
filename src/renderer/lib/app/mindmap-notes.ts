@@ -30,7 +30,7 @@ export async function createChildNote(req: { type: TypeInfo; catalog: readonly T
   return createTypedNote({
     type: req.type, catalog: req.catalog,
     values: req.parent ? { [req.parentProperty]: parentLinkFor(req.parent.path) } : {},
-    cause: MINDMAP_CREATE_CAUSE, eyebrow: req.parent ? `New under ${req.parent.title}` : `New ${req.type.label}`, noun: 'note',
+    cause: MINDMAP_CREATE_CAUSE, subtitle: req.parent ? `New under ${req.parent.title}` : `New ${req.type.label}`, noun: 'note',
   });
 }
 

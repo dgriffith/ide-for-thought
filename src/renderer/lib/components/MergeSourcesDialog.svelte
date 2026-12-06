@@ -44,7 +44,6 @@
 </script>
 
 <Dialog width={460} zIndex="var(--z-spawned)" onClose={onCancel} titleId="merge-sources-title">
-  {#snippet eyebrow()}Merge duplicates{/snippet}
   {#snippet title()}Which source should be kept?{/snippet}
   {#snippet subtitle()}The other {sources.length - 1} will be merged into it — their excerpts and citations move over, then they're removed.{/snippet}
   {#snippet body()}
