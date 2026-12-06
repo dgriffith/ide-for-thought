@@ -33,7 +33,9 @@ import { test, expect } from '@playwright/test';
 import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import { spawnSync as crossSpawnSync } from 'cross-spawn';
 import { makeTempDir, minervaEnv, packagedApp } from './helpers/launch';
+import { cliShimFor } from '../../src/main/cli-shim';
 import { killTree } from './helpers/kill-tree';
 
 let app: ReturnType<typeof packagedApp>;
@@ -156,6 +158,21 @@ test('packaged CLI: mcp answers tools/list and a semantic_search call', async ()
   expect(byId.get(2)?.result?.tools?.length, describeRun(r)).toBeGreaterThan(0);
   const call = byId.get(3)?.result;
   expect(call?.isError, `semantic_search failed over MCP: ${call?.content?.[0]?.text}`).not.toBe(true);
+});
+
+test('packaged CLI: the launcher the app installs on PATH runs it — sh on POSIX, .cmd on Windows (#1440)', async () => {
+  test.skip(app === null, 'packaged app not built — run `pnpm build:e2e` first');
+  // The very text the installer writes, into a folder this test owns rather
+  // than the user's PATH; cross-spawn runs a .cmd the way a shell would (#2980).
+  const bin = makeTempDir('minerva-e2e-cli-bin-');
+  const shim = cliShimFor({ platform: process.platform, electronBinary: binary(), homeDir: bin, env: { LOCALAPPDATA: bin } });
+  const shimPath = path.join(bin, path.basename(shim.shimPath));
+  fs.writeFileSync(shimPath, shim.text, shim.mode === undefined ? {} : { mode: shim.mode });
+  const r = crossSpawnSync(shimPath, ['sql', 'SELECT 1 + 1 AS two', '--project', project], {
+    cwd: elsewhere, env: minervaEnv(home, {}, { cliMode: true }), encoding: 'utf-8', timeout: 45_000,
+  });
+  expect(r.status, describeRun(r)).toBe(0);
+  expect(r.stdout).toContain('"two"');
 });
 
 test('packaged CLI: a shim installed before #2565 (ELECTRON_RUN_AS_NODE) still works', async () => {
