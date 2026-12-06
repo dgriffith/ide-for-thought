@@ -512,7 +512,16 @@ def _start_stdin_reader():
                 is_interrupt = False  # the main loop reports it
             if is_interrupt:
                 if _executing:
-                    signal.raise_signal(signal.SIGINT)
+                    # Windows: raise_signal runs the C handler, which sets the
+                    # event a blocking time.sleep waits on. POSIX (bubblewrap,
+                    # #2186): raise() delivers to THIS thread, so the main
+                    # thread's sleep would run to the end before it saw the
+                    # flag — send the signal to the main thread instead,
+                    # whose syscall returns EINTR and raises KeyboardInterrupt.
+                    if os.name == 'nt':
+                        signal.raise_signal(signal.SIGINT)
+                    else:
+                        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
                 continue
             lines.put(raw)
         lines.put('')  # EOF
