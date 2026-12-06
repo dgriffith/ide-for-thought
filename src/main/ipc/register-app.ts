@@ -4,6 +4,7 @@ import { Channels } from '../../shared/channels';
 import { handle } from './typed-ipc';
 import { isTrustedIpcSender } from './sender-guard';
 import { createSystemAudioTaps, systemAudioSupport } from '../system-audio-tap';
+import { armSystemAudioLoopback, frameKey } from '../system-audio-loopback';
 import { broadcast } from './broadcast';
 import { getMenuShortcuts, setMenuThemeMode, setMenuEditorState } from '../menu';
 import type { ThemeMode } from '../../shared/theme';
@@ -60,6 +61,15 @@ export function registerApp(): void {
     });
   });
   handle(Channels.APP_STOP_SYSTEM_AUDIO, (e) => { taps.stop(e.sender.id); });
+  // Windows (#2985): the renderer arms, then calls `getDisplayMedia`, which
+  // `security.ts` grants once for this frame. Refused where loopback isn't
+  // the capture path, so the arm can't widen `getDisplayMedia` elsewhere.
+  handle(Channels.APP_ARM_SYSTEM_AUDIO_LOOPBACK, (e) => {
+    const support = systemAudioSupport(process.platform, os.release());
+    if (!support.supported || support.via !== 'loopback') throw new Error("System audio isn't captured through loopback on this system.");
+    if (!e.senderFrame) throw new Error('No frame to arm system audio for.');
+    armSystemAudioLoopback(frameKey(e.senderFrame));
+  });
 
   // The renderer owns the theme (localStorage); it reports changes so the
   // native View → Theme submenu can show the active radio (#1139).

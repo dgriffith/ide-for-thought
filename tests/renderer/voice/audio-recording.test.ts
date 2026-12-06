@@ -10,7 +10,8 @@ const h = vi.hoisted(() => {
   const binaries = new Map<string, Uint8Array>();
   const api = {
     app: {
-      supportsSystemAudio: vi.fn(async (): Promise<{ supported: true } | { supported: false; reason: string }> => ({ supported: true })),
+      supportsSystemAudio: vi.fn(async (): Promise<{ supported: true; via: 'tap' | 'loopback' | 'monitor' } | { supported: false; reason: string }> => ({ supported: true, via: 'tap' })),
+      armSystemAudioLoopback: vi.fn(async () => undefined),
       startSystemAudio: vi.fn(async () => ({ sampleRate: 48000, channels: 2 })),
       stopSystemAudio: vi.fn(async () => undefined),
       onSystemAudio: vi.fn(() => () => {}),
@@ -42,7 +43,7 @@ const h = vi.hoisted(() => {
     openFile: vi.fn(async () => {}),
     reloadTabFromDisk: vi.fn(async () => {}),
   };
-  const session = { stopBlob: vi.fn(), stop: vi.fn(), cancel: vi.fn(), heardSystemAudio: vi.fn((): boolean | null => null) };
+  const session = { stopBlob: vi.fn(), stop: vi.fn(), cancel: vi.fn(), heardSystemAudio: vi.fn((): boolean | null => null), micOnlyReason: null as string | null };
   const recorder = {
     startRecording: vi.fn(async () => session),
     decodeAudioFile: vi.fn(async (): Promise<Float32Array> => new Float32Array(0)),
@@ -361,6 +362,44 @@ describe('meeting recordings: mic + system audio (#2731)', () => {
     expect(rec.micOnlyReason).toBeNull();
     expect(rec.meeting).toBe(true);
     rec.cancel();
+  });
+
+  it('hands the recorder a stream source for loopback and monitor, the tap for macOS (#2985)', async () => {
+    await rec.start(() => null, { systemAudio: true });
+    expect(h.recorder.startRecording).toHaveBeenLastCalledWith({ systemAudio: expect.objectContaining({ onChunk: expect.any(Function) }) });
+    rec.cancel();
+    for (const via of ['loopback', 'monitor'] as const) {
+      h.api.app.supportsSystemAudio.mockResolvedValueOnce({ supported: true, via });
+      await rec.start(() => null, { systemAudio: true });
+      const opts = h.recorder.startRecording.mock.lastCall![0] as { systemAudio: { open?: unknown; onChunk?: unknown } };
+      expect(opts.systemAudio.open).toEqual(expect.any(Function));
+      expect(opts.systemAudio.onChunk).toBeUndefined();
+      expect(rec.meeting).toBe(true);
+      rec.cancel();
+    }
+  });
+
+  it('shows the recorder\'s mic-only reason when the stream source could not open (#2985)', async () => {
+    h.api.app.supportsSystemAudio.mockResolvedValueOnce({ supported: true, via: 'monitor' });
+    h.session.micOnlyReason = 'No system-audio monitor device was found.';
+    try {
+      await rec.start(() => null, { systemAudio: true });
+      expect(rec.error).toBeNull();
+      expect(rec.meeting).toBe(false);
+      expect(rec.micOnlyReason).toBe('No system-audio monitor device was found.');
+    } finally {
+      h.session.micOnlyReason = null;
+      rec.cancel();
+    }
+  });
+
+  it('skips the macOS permission directions when a silent recording came from loopback or a monitor (#2985)', async () => {
+    openNote('a.md');
+    h.api.app.supportsSystemAudio.mockResolvedValueOnce({ supported: true, via: 'loopback' });
+    h.session.heardSystemAudio.mockReturnValueOnce(false);
+    await recordOnce(fakeView('', 0), undefined, { systemAudio: true });
+    expect(rec.error).toMatch(/no system audio came through/);
+    expect(rec.error).not.toMatch(/System Settings/);
   });
 
   it('keeps the recording but says so when no system audio ever came through', async () => {

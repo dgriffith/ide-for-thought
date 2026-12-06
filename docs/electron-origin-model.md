@@ -76,13 +76,25 @@ upgrade copies the old `file://` origin's entries across once
   `app://minerva` only, judged by the requesting frame's URL (#2824). Any
   other session denies it.
 - **System audio for a meeting recording** (#2731) is not a web permission.
-  `getDisplayMedia` is deliberately unhandled: Electron's loopback route needs
-  a screen source, which shows macOS's full screen-recording prompt. Main
-  runs a bundled helper (`native/audio-tap/`, `system-audio-tap.ts`) instead,
-  on a renderer request (`app:startSystemAudio`, which the sender guard
-  covers), and sends its PCM only to the window that asked. macOS charges the
-  helper's "System Audio Recording Only" permission to Minerva, using
+  On macOS, Electron's loopback route needs a screen source, which shows the
+  full screen-recording prompt, so main runs a bundled helper
+  (`native/audio-tap/`, `system-audio-tap.ts`) instead, on a renderer request
+  (`app:startSystemAudio`, which the sender guard covers), and sends its PCM
+  only to the window that asked. macOS charges the helper's "System Audio
+  Recording Only" permission to Minerva, using
   `NSAudioCaptureUsageDescription`; without the grant it records silence.
+- **`getDisplayMedia` is denied** — except for ONE request on Windows (#2985),
+  where system audio is Chromium's loopback and comes only beside a screen
+  track. `security.ts`'s display-media handler answers with the primary screen
+  plus `audio: 'loopback'`, no system picker, only when the requesting frame
+  is the app's own TOP frame (a plugin frame in the main window gets
+  nothing), it asked for audio, and the renderer ARMED that frame moments
+  before through `app:armSystemAudioLoopback` (`system-audio-loopback.ts`:
+  one shot, a few seconds, keyed by frame). Main refuses to arm where
+  loopback isn't the capture path, so off Windows the request is denied as it
+  always was. The renderer stops the screen track at once. Linux needs none
+  of this: the sink's monitor source is an ordinary input device under the
+  `media` permission.
 - **A plugin's worker host** (#2830) is an unattached `WebContentsView` with
   the hardened preferences, on the plugin's origin, showing only Minerva's
   host page. It's the one page besides the renderer with a preload, and that

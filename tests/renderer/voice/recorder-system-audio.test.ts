@@ -7,7 +7,7 @@
  * failure; and the chunks are probed for sound, since a missing macOS
  * permission yields exact zeros, not an error.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const ipc = {
   listener: null as null | ((chunk: Uint8Array) => void),
@@ -26,13 +26,18 @@ const tap = {
 
 class FakeTrack {
   stopped = false;
+  constructor(readonly kind: 'audio' | 'video' = 'audio') {}
   stop() { this.stopped = true; }
 }
 
 class FakeStream {
   constructor(readonly tracks: FakeTrack[] = []) {}
   getTracks() { return this.tracks; }
+  getVideoTracks() { return this.tracks.filter((t) => t.kind === 'video'); }
 }
+
+/** What the fake analyser reads from the system side, per probe. */
+const systemLevel = { samples: [0, 0, 0, 0] };
 
 interface Scheduled { at: number; channels: number[][]; sampleRate: number }
 
@@ -43,9 +48,16 @@ class FakeAudioContext {
   scheduled: Scheduled[] = [];
   constructor() { contexts.push(this); }
   createMediaStreamDestination() { return { stream: new FakeStream([new FakeTrack()]) }; }
-  createMediaStreamSource() {
-    return { connect: () => { this.connections.push('mic'); } };
+  createMediaStreamSource(stream: FakeStream) {
+    const label = stream === mic ? 'mic' : 'system';
+    return { connect: (to: unknown) => { this.connections.push(to === this.analyser ? `${label}→analyser` : label); } };
   }
+  analyser = {
+    fftSize: 4,
+    connect: () => {},
+    getFloatTimeDomainData: (out: Float32Array) => { out.set(systemLevel.samples); },
+  };
+  createAnalyser() { return this.analyser; }
   createBuffer(channels: number, frames: number, sampleRate: number) {
     const planes = Array.from({ length: channels }, () => new Float32Array(frames));
     return { duration: frames / sampleRate, sampleRate, getChannelData: (c: number) => planes[c]!, planes };
@@ -177,5 +189,55 @@ describe('meeting recordings: system audio from the tap (#2731)', () => {
     const { micErrorMessage } = await import('../../../src/renderer/lib/voice/recorder');
     expect(micErrorMessage(new Error("Error invoking remote method 'app:startSystemAudio': Error: Couldn't create the audio tap.")))
       .toBe("Couldn't create the audio tap.");
+  });
+});
+
+describe('meeting recordings: system audio as a stream — Windows loopback, a Linux monitor (#2985)', () => {
+  const streamSource = (open: () => Promise<FakeStream>) => ({ open: open as unknown as () => Promise<MediaStream> });
+
+  beforeEach(() => {
+    systemLevel.samples = [0, 0, 0, 0];
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('mixes the stream beside the mic, probes it for sound, and drops the screen track loopback comes with', async () => {
+    const video = new FakeTrack('video');
+    const audio = new FakeTrack('audio');
+    const system = new FakeStream([video, audio]);
+    const s = await start({ systemAudio: streamSource(async () => system) });
+    const ctx = contexts[0]!;
+    expect(video.stopped).toBe(true);
+    expect(audio.stopped).toBe(false);
+    expect(ctx.connections).toEqual(['mic', 'system', 'system→analyser']);
+    expect(s.micOnlyReason).toBeNull();
+
+    expect(s.heardSystemAudio()).toBe(false);
+    vi.advanceTimersByTime(300);
+    expect(s.heardSystemAudio()).toBe(false); // probed: silence
+    systemLevel.samples = [0, 0.02, 0, 0];
+    vi.advanceTimersByTime(300);
+    expect(s.heardSystemAudio()).toBe(true);
+
+    s.cancel();
+    expect(audio.stopped).toBe(true);
+    expect(mic.tracks[0]!.stopped).toBe(true);
+    expect(ctx.closed).toBe(true);
+  });
+
+  it('records the mic alone, with the reason, when the source says system audio is unavailable', async () => {
+    const { SystemAudioUnavailableError } = await import('../../../src/renderer/lib/voice/system-audio-sources');
+    const s = await start({ systemAudio: streamSource(async () => { throw new SystemAudioUnavailableError('No monitor device.'); }) });
+    expect(contexts).toHaveLength(0); // no mix built
+    expect(s.micOnlyReason).toBe('No monitor device.');
+    expect(s.heardSystemAudio()).toBeNull();
+    expect(mic.tracks[0]!.stopped).toBe(false); // recording
+    s.cancel();
+    expect(mic.tracks[0]!.stopped).toBe(true);
+  });
+
+  it('releases the mic and rethrows any other failure to open the source', async () => {
+    await expect(start({ systemAudio: streamSource(async () => { throw new Error('boom'); }) })).rejects.toThrow('boom');
+    expect(mic.tracks[0]!.stopped).toBe(true);
   });
 });

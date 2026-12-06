@@ -2,6 +2,7 @@
 
 exports[`preload behaviour: surface-wide invariants (#2367) > the full method → channel map is snapshotted (catches swaps no derived check can) 1`] = `
 {
+  "app.armSystemAudioLoopback": "invoke app:armSystemAudioLoopback",
   "app.getInfo": "invoke app:getInfo",
   "app.getShortcuts": "invoke app:getShortcuts",
   "app.getSystemLocale": "invoke app:getSystemLocale",

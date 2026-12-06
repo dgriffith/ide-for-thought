@@ -277,6 +277,7 @@ const api = {
     supportsSystemAudio: () => invoke(Channels.APP_SUPPORTS_SYSTEM_AUDIO),
     startSystemAudio: () => invoke(Channels.APP_START_SYSTEM_AUDIO),
     stopSystemAudio: () => invoke(Channels.APP_STOP_SYSTEM_AUDIO),
+    armSystemAudioLoopback: () => invoke(Channels.APP_ARM_SYSTEM_AUDIO_LOOPBACK),
     onSystemAudio: (cb: EventMap['app:systemAudio']) => subscribe(Channels.APP_SYSTEM_AUDIO, cb),
   },
   images: {

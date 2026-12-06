@@ -67,14 +67,17 @@ describe('supportsSystemAudioCapture', () => {
 });
 
 describe('systemAudioSupport (#2985)', () => {
-  it('is supported on macOS 14.2+ with no reason to give', () => {
-    expect(systemAudioSupport('darwin', '24.6.0')).toEqual({ supported: true });
+  it('is the tap on macOS 14.2+', () => {
+    expect(systemAudioSupport('darwin', '24.6.0')).toEqual({ supported: true, via: 'tap' });
   });
 
-  it('names the OS it has no capture path for, so the UI can say "microphone only" up front', () => {
-    expect(systemAudioSupport('win32', '10.0.26100')).toEqual({ supported: false, reason: "Minerva can't record system audio on Windows yet." });
-    expect(systemAudioSupport('linux', '6.8.0')).toEqual({ supported: false, reason: "Minerva can't record system audio on Linux yet." });
-    expect(systemAudioSupport('freebsd', '14.0')).toEqual({ supported: false, reason: "Minerva can't record system audio on this system yet." });
+  it("is Chromium's loopback on Windows and the sink's monitor on Linux", () => {
+    expect(systemAudioSupport('win32', '10.0.26100')).toEqual({ supported: true, via: 'loopback' });
+    expect(systemAudioSupport('linux', '6.8.0')).toEqual({ supported: true, via: 'monitor' });
+  });
+
+  it('names what it has no path for, so the UI can say "microphone only" up front', () => {
+    expect(systemAudioSupport('freebsd', '14.0')).toEqual({ supported: false, reason: "Minerva can't record system audio on this system." });
   });
 
   it('says what an older macOS lacks', () => {

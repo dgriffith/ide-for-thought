@@ -753,6 +753,8 @@ export const Channels = {
   /** Start / stop the system-audio tap; its PCM arrives on APP_SYSTEM_AUDIO (#2731). */
   APP_START_SYSTEM_AUDIO: 'app:startSystemAudio',
   APP_STOP_SYSTEM_AUDIO: 'app:stopSystemAudio',
+  /** Windows: let the next `getDisplayMedia` from this frame get loopback audio (#2985). */
+  APP_ARM_SYSTEM_AUDIO_LOOPBACK: 'app:armSystemAudioLoopback',
   APP_SYSTEM_AUDIO: 'app:systemAudio',
   EXPORT_CSV: 'export:csv',
   /** Save a drawn image (a graph, #2961) where the user picks: the saved path, or null when cancelled. */

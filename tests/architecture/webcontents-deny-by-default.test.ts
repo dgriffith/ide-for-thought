@@ -74,6 +74,7 @@ describe('webContents and sessions are deny-by-default (#2559)', () => {
   it('permission handlers and web-contents-created listeners live only in security.ts', () => {
     expect(filesMatching(/\.setPermissionRequestHandler\(/)).toEqual(['security.ts']);
     expect(filesMatching(/\.setPermissionCheckHandler\(/)).toEqual(['security.ts']);
+    expect(filesMatching(/\.setDisplayMediaRequestHandler\(/)).toEqual(['security.ts']);
     expect(filesMatching(/'web-contents-created'/)).toEqual(['security.ts']);
     expect(filesMatching(/'session-created'/)).toEqual(['security.ts']);
   });

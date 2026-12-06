@@ -3,6 +3,7 @@
 exports[`preload contextBridge contract (#676) > matches the full method surface (snapshot — drift must be reviewed) 1`] = `
 {
   "app": [
+    "armSystemAudioLoopback",
     "getInfo",
     "getShortcuts",
     "getSystemLocale",

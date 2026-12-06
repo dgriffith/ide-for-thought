@@ -12,7 +12,7 @@
  * that swaps `withRootPath` for `withRootPathOr` — or drops the guard — fails
  * here rather than shipping.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const ROOT = '/vault';
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
@@ -43,6 +43,8 @@ const { handlers, listeners, h } = vi.hoisted(() => ({
     fromWebContents: vi.fn(),
     // system-audio tap (#2731)
     tapStart: vi.fn(), tapStop: vi.fn(),
+    // system-audio support override (#2985); null = the real rule for this host
+    systemAudioSupport: null as null | ((platform: string, release: string) => unknown),
   },
 }));
 
@@ -98,10 +100,14 @@ vi.mock('../../../src/main/clipper/clipper-config', () => ({
 }));
 vi.mock('../../../src/main/clipper/lifecycle', () => ({ getClipperInfo: h.getClipperInfo }));
 vi.mock('../../../src/main/window-manager', () => ({ applyClipperConfigChange: h.applyClipperConfigChange }));
-vi.mock('../../../src/main/system-audio-tap', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/main/system-audio-tap')>()),
-  createSystemAudioTaps: () => ({ start: h.tapStart, stop: h.tapStop }),
-}));
+vi.mock('../../../src/main/system-audio-tap', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../src/main/system-audio-tap')>();
+  return {
+    ...real,
+    createSystemAudioTaps: () => ({ start: h.tapStart, stop: h.tapStop }),
+    systemAudioSupport: (platform: string, release: string) => (h.systemAudioSupport ?? real.systemAudioSupport)(platform, release),
+  };
+});
 vi.mock('../../../src/main/menu', () => ({
   getMenuShortcuts: h.getMenuShortcuts,
   setMenuThemeMode: h.setMenuThemeMode,
@@ -109,6 +115,7 @@ vi.mock('../../../src/main/menu', () => ({
 }));
 
 import { Channels } from '../../../src/shared/channels';
+import { takeSystemAudioLoopbackArm, frameKey, _clearSystemAudioLoopbackArmsForTests } from '../../../src/main/system-audio-loopback';
 import { registerTags } from '../../../src/main/ipc/register-tags';
 import { registerSites } from '../../../src/main/ipc/register-sites';
 import { registerGit } from '../../../src/main/ipc/register-git';
@@ -382,6 +389,27 @@ describe('register-app (#1840)', () => {
     it('refuses a sender with no window', () => {
       h.fromWebContents.mockReturnValue(null);
       expect(() => handlers.get(Channels.APP_START_SYSTEM_AUDIO)!({ sender: sender(6) })).toThrow(/No window/);
+    });
+  });
+
+  describe('arming loopback for a Windows meeting recording (#2985)', () => {
+    afterEach(() => { h.systemAudioSupport = null; _clearSystemAudioLoopbackArmsForTests(); });
+
+    it('arms the asking frame where loopback is the capture path', () => {
+      h.systemAudioSupport = () => ({ supported: true, via: 'loopback' });
+      handlers.get(Channels.APP_ARM_SYSTEM_AUDIO_LOOPBACK)!({ sender: { id: 1 }, senderFrame: { processId: 7, routingId: 8 } });
+      expect(takeSystemAudioLoopbackArm(frameKey({ processId: 7, routingId: 8 }))).toBe(true);
+    });
+
+    it("refuses where system audio isn't loopback, so the arm can't widen getDisplayMedia elsewhere", () => {
+      h.systemAudioSupport = () => ({ supported: true, via: 'tap' });
+      expect(() => handlers.get(Channels.APP_ARM_SYSTEM_AUDIO_LOOPBACK)!({ sender: { id: 1 }, senderFrame: { processId: 7, routingId: 9 } })).toThrow(/loopback/);
+      expect(takeSystemAudioLoopbackArm(frameKey({ processId: 7, routingId: 9 }))).toBe(false);
+    });
+
+    it('refuses a request with no frame', () => {
+      h.systemAudioSupport = () => ({ supported: true, via: 'loopback' });
+      expect(() => handlers.get(Channels.APP_ARM_SYSTEM_AUDIO_LOOPBACK)!({ sender: { id: 1 }, senderFrame: null })).toThrow(/No frame/);
     });
   });
 
