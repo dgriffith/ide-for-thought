@@ -59,7 +59,7 @@
 
     {#if suggestions.length === 0}
       <div class="empty">
-        The LLM didn\u2019t find any inbound link candidates across the scanned source notes.
+        Minerva didn\u2019t find any inbound link candidates across the scanned source notes.
       </div>
     {:else}
       <div class="bulk">

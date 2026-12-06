@@ -51,7 +51,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={520} onClose={onCancel} titleId="save-query-title">
-    {#snippet eyebrow()}Save query{/snippet}
     {#snippet title()}Where should this query live?{/snippet}
     {#snippet body()}
       <div class="body-inner">

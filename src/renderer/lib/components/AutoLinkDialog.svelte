@@ -55,12 +55,11 @@
 </script>
 
 <Dialog width={640} onClose={onCancel} titleId="auto-link-title">
-  {#snippet eyebrow()}Auto-link · {suggestions.length} {suggestions.length === 1 ? 'candidate' : 'candidates'}{/snippet}
   {#snippet title()}Review link suggestions{/snippet}
   {#snippet body()}
     {#if suggestions.length === 0}
       <div class="empty">
-        The LLM didn't find any link candidates in this note. If the note is short or
+        Minerva didn't find any link candidates in this note. If the note is short or
         doesn't mention concepts covered by other notes, that's the expected outcome.
       </div>
     {:else}

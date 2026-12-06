@@ -72,7 +72,7 @@ export interface BulkPropertiesState {
 export interface TypePickerState {
   types: TypeInfo[];
   /** The picker's heading, where it isn't "Treat this note as a type" (#2954: a new event's type). */
-  heading?: { eyebrow: string; title: string; apply: string } | undefined;
+  heading?: { subtitle: string; title: string; apply: string } | undefined;
   resolve: (value: TypeInfo | null) => void;
 }
 

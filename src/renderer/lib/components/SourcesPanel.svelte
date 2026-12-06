@@ -522,8 +522,8 @@
   >
     <div class="due-dialog" role="dialog" aria-modal="true" aria-label="Reading due date">
       <header class="due-dialog-header">
-        <div class="due-dialog-eyebrow">READING DUE DATE</div>
-        <h2 class="due-dialog-title">{displaySourceTitle(m.source)}</h2>
+        <h2 class="due-dialog-title">Reading due date</h2>
+        <p class="due-dialog-sub">{displaySourceTitle(m.source)}</p>
       </header>
       <div class="due-dialog-body">
         <!-- svelte-ignore a11y_autofocus -->
@@ -721,19 +721,18 @@
     overflow: hidden;
   }
   .due-dialog-header { padding: 20px 24px 0; }
-  .due-dialog-eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--text-faint);
-    letter-spacing: 0.08em;
-    margin-bottom: 6px;
-  }
   .due-dialog-title {
     margin: 0;
     font-family: var(--font-display);
     font-size: 17px;
     font-weight: 500;
     line-height: 1.3;
+  }
+  .due-dialog-sub {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
   }
   .due-dialog-body { padding: 14px 24px 18px; }
   .due-dialog-input {

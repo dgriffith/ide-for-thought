@@ -129,8 +129,7 @@
 
 {#if store.open}
   <Dialog width={860} onClose={close} titleId="multi-file-history-title">
-    {#snippet eyebrow()}Local History{/snippet}
-    {#snippet title()}{store.paths.length} note{store.paths.length === 1 ? '' : 's'} in selection{/snippet}
+    {#snippet title()}Local History for {store.paths.length} note{store.paths.length === 1 ? '' : 's'}{/snippet}
     {#snippet body()}
       {#if store.loading}
         <p class="empty">Loading…</p>

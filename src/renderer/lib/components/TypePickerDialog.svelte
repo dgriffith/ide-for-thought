@@ -17,7 +17,7 @@
   interface Props {
     types: TypeInfo[];
     /** Absent: "Treat this note as a type" (#1067). */
-    heading?: { eyebrow: string; title: string; apply: string } | undefined;
+    heading?: { subtitle: string; title: string; apply: string } | undefined;
     onPick: (type: TypeInfo) => void;
     onCancel: () => void;
   }
@@ -54,9 +54,9 @@
 </script>
 
 <Dialog width={440} zIndex="var(--z-spawned)" onClose={onCancel} titleId="type-picker-title">
-  {#snippet eyebrow()}{heading?.eyebrow ?? 'Treat as'}{/snippet}
   {#snippet title()}{heading?.title ?? 'Treat this note as a type'}{/snippet}
   {#snippet body()}
+    {#if heading}<p class="context">{heading.subtitle}</p>{/if}
     <input bind:this={inputEl} bind:value={query} onkeydown={handleKeydown} type="text" class="input" placeholder="Filter types…" autocomplete="off" />
 
     {#if types.length === 0}
@@ -88,6 +88,7 @@
 </Dialog>
 
 <style>
+  .context { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
   .input {
     width: 100%;
     padding: 8px 10px;
