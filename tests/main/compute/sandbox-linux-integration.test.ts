@@ -113,9 +113,20 @@ skip('kernel bubblewrap sandbox — OS enforcement (#2186)', () => {
   });
 
   it('a child process inherits the boundary', () => {
-    const r = runSandboxed(netOff, `import subprocess, sys; print(subprocess.run([sys.executable, '-c', 'import socket\ns=socket.socket(); s.settimeout(3)\ntry:\n    s.connect(("1.1.1.1", 80)); print("connected")\nexcept OSError as e:\n    print(type(e).__name__)'], capture_output=True, text=True).stdout.strip())`);
+    const r = runSandboxed(netOff, [
+      'import subprocess, sys',
+      "code = '''",
+      'import socket',
+      's = socket.socket(); s.settimeout(3)',
+      'try:',
+      '    s.connect(("1.1.1.1", 80)); print("connected")',
+      'except OSError as e:',
+      '    print(type(e).__name__)',
+      "'''",
+      "print(subprocess.run([sys.executable, '-c', code], capture_output=True, text=True).stdout.strip())",
+    ].join('\n'));
     expect(r.code, r.out).toBe(0);
-    expect(r.out).not.toBe('connected');
+    expect(r.out).toMatch(/^\w*Error$/);
   });
 
   it('writes inside the project and temp succeed; elsewhere the root is read-only', () => {
@@ -133,23 +144,33 @@ skip('kernel bubblewrap sandbox — OS enforcement (#2186)', () => {
     expect(fs.existsSync(path.join(projectRoot, 'out.txt'))).toBe(true);
   });
 
-  it('masks the secret locations: a directory reads empty, a file reads as nothing', () => {
+  it('masks the secret locations: a directory reads empty, a file is unreadable, a plain file still reads', () => {
     const r = runSandboxed(netOff, [
       'import os',
       `print(os.listdir(${JSON.stringify(path.join(tempHome, '.ssh'))}))`,
-      `print(repr(open(${JSON.stringify(path.join(tempHome, '.netrc'))}).read()))`,
+      'try:',
+      `    print(repr(open(${JSON.stringify(path.join(tempHome, '.netrc'))}).read()))`,
+      'except OSError as e:',
+      '    print(type(e).__name__)',
       `print(open(${JSON.stringify(path.join(tempHome, 'notes.txt'))}).read())`,
     ].join('\n'));
     expect(r.code, r.out).toBe(0);
-    expect(r.out.split('\n')).toEqual(['[]', "''", 'readable']);
+    const [ssh, netrc, notes] = r.out.split('\n');
+    expect(ssh).toBe('[]');
+    // /dev/null bound over the file: an unprivileged mount is nodev, so the open
+    // is denied (Seatbelt's semantics); where a kernel lets it open, it's empty.
+    expect(netrc).toMatch(/^(PermissionError|'')$/);
+    expect(notes).toBe('readable');
   });
 
-  it('SIGINT reaches the interpreter: bwrap execs it in place, so the spawned pid is python', async () => {
-    const proc = spawn(BWRAP, [...netOff, PY, '-u', '-c', 'import time\nprint("ready", flush=True)\ntry:\n    time.sleep(30); print("slept")\nexcept KeyboardInterrupt:\n    print("interrupted")'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  it('the spawned pid is bwrap, the parent of the interpreter — which is why the kernel interrupts over stdin, not SIGINT', async () => {
+    const proc = spawn(BWRAP, [...netOff, PY, '-c', 'import os; print(os.getpid(), os.getppid())'], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    proc.stdout.on('data', (d: Buffer) => { out += d.toString(); if (out.includes('ready')) proc.kill('SIGINT'); });
+    proc.stdout.on('data', (d: Buffer) => { out += d.toString(); });
     const code = await new Promise<number | null>((resolve) => proc.on('close', resolve));
-    expect(out).toContain('interrupted');
     expect(code).toBe(0);
+    const [pythonPid, pythonParent] = out.trim().split(' ').map(Number);
+    expect(pythonPid).not.toBe(proc.pid);
+    expect(pythonParent).toBe(proc.pid);
   });
 });

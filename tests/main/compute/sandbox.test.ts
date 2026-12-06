@@ -102,14 +102,14 @@ describe('planKernelLaunch on Linux — bubblewrap (#2186)', () => {
   const noFs = { isDirectory: () => false, isFile: () => false };
   const linux = { platform: 'linux' as const, linuxSandboxAvailable: true, tmpDirs: ['/tmp'], fsProbe: noFs, ...PATHS };
 
-  it('wraps the interpreter in bwrap: read-only root, writable project + temp, fresh /dev and /proc, no network', () => {
+  it('wraps the interpreter in bwrap: read-only root, writable project + temp (try-bound: a missing root must not stop the kernel), fresh /dev and /proc, no network', () => {
     const launch = planKernelLaunch('/usr/bin/python3', '/k/kernel.py', { allowNetwork: false, ...linux });
     expect(launch.command).toBe(BWRAP);
     expect(launch.sandbox).toBe('bubblewrap');
     expect(launch.args).toEqual([
       '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
-      '--bind', PATHS.projectRoot, PATHS.projectRoot,
-      '--bind', '/tmp', '/tmp',
+      '--bind-try', PATHS.projectRoot, PATHS.projectRoot,
+      '--bind-try', '/tmp', '/tmp',
       '--unshare-net',
       '--die-with-parent',
       '--',
@@ -144,7 +144,7 @@ describe('planKernelLaunch on Linux — bubblewrap (#2186)', () => {
 
   it('binds every temp dir it is given, once each', () => {
     const args = buildBwrapArgs({ allowNetwork: true, ...PATHS, tmpDirs: ['/tmp', '/var/tmp'], fsProbe: noFs });
-    expect(args.join(' ')).toContain('--bind /tmp /tmp --bind /var/tmp /var/tmp');
+    expect(args.join(' ')).toContain('--bind-try /tmp /tmp --bind-try /var/tmp /var/tmp');
   });
 
   it('fails closed in a packaged build when bwrap is unavailable', () => {

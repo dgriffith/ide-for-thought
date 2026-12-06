@@ -27,7 +27,7 @@ import type { CellOutput, CellResult, KernelMimeBundle } from '../../shared/comp
 import { startRpcServer, type RpcServer } from './rpc-server';
 import os from 'node:os';
 import { resolvePythonInterpreter, getPythonSettings } from './python-settings';
-import { planKernelLaunch, resolveRealPath } from './sandbox';
+import { planKernelLaunch, resolveRealPath, type KernelSandbox } from './sandbox';
 import { allowlistedEnv, KERNEL_ENV_EXTRA } from '../subprocess-env';
 import {
   createCellDeadlines, cellTimeoutMessage, resolveCellBudgetMs, type CellDeadlines,
@@ -73,6 +73,8 @@ interface KernelState {
   pending: Map<string, PendingCell>;
   rpc: RpcServer;
   deadlines: CellDeadlines;
+  /** The OS boundary the interpreter runs under — decides how it is interrupted. */
+  sandbox: KernelSandbox;
 }
 
 const kernels = new Map<string, KernelState>();
@@ -195,7 +197,7 @@ async function spawnKernel(rootPath: string): Promise<KernelState> {
     markTimedOut: (cellId) => { const c = pending.get(cellId); if (c) c.timedOut = true; },
     hardReset: () => { hardResetKernel(state); },
   });
-  const state: KernelState = { rootPath, proc, ready, pending, rpc, deadlines };
+  const state: KernelState = { rootPath, proc, ready, pending, rpc, deadlines, sandbox: launch.sandbox };
 
   const rl = readline.createInterface({ input: proc.stdout });
   rl.on('line', (line) => {
@@ -562,8 +564,10 @@ function sendInterrupt(state: KernelState): InterruptResult {
   try {
     // Windows has no signal Node can deliver — `kill` terminates whatever the
     // signal — so the kernel's stdin reader thread takes an interrupt op and
-    // raises KeyboardInterrupt in the cell itself (#2189).
-    if (process.platform === 'win32') state.proc.stdin.write(JSON.stringify({ op: 'interrupt' }) + '\n');
+    // raises KeyboardInterrupt in the cell itself (#2189). Under bubblewrap
+    // the spawned pid is bwrap, the interpreter's parent, and a SIGINT there
+    // ends the sandbox instead of the cell (#2186) — same op.
+    if (process.platform === 'win32' || state.sandbox === 'bubblewrap') state.proc.stdin.write(JSON.stringify({ op: 'interrupt' }) + '\n');
     else state.proc.kill('SIGINT');
     return { ok: true };
   } catch {

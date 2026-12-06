@@ -220,11 +220,24 @@ The same three rules, from `bwrap` (`buildBwrapArgs` in `sandbox.ts`):
   `localhost:*` carve-out; Settings says so on Linux. The kernel's RPC channel
   is a unix socket under temp, which a network namespace doesn't touch.
 
-Two bwrap details carry the rest: `--die-with-parent`, so a kernel can't
-outlive main; and **no `--unshare-pid`**, so bwrap has nothing to reap and
-execs the interpreter in place — the spawned pid *is* python, and stdio and
-`SIGINT` (the interrupt, #2189) reach it directly. The integration test checks
-that last property, since it is easy to lose by adding a flag.
+Three bwrap facts carry the rest, two of them measured on CI rather than
+assumed:
+
+- `--die-with-parent`, so a kernel can't outlive main; and the binds are
+  `--bind-try`, so a project root that isn't on disk (a test's, a folder
+  deleted mid-session) doesn't stop the interpreter from starting.
+- **bwrap stays the parent of the interpreter.** It sets up the namespaces,
+  then waits; the spawned pid is bwrap, stdio passes through, but a signal to
+  that pid lands on bwrap — a `SIGINT` ended the sandbox ("kernel exited
+  (signal SIGINT)") instead of interrupting the cell. So under bubblewrap the
+  kernel interrupts a cell **over stdin**, the way it does on Windows
+  (#2189): the kernel's reader thread raises `SIGINT` inside the interpreter
+  itself. Stopping the kernel kills bwrap, which takes the interpreter with
+  it. The integration test pins the parent relationship so a future flag
+  can't quietly change which process signals reach.
+- **A `/dev/null` bind over a file is unreadable, not empty.** An unprivileged
+  mount is `nodev`, so opening the masked file is denied — which is
+  Seatbelt's `deny file-read*` semantics, and what the test accepts.
 
 Availability is probed once per process with the real mount shape around
 `/bin/true` (`BWRAP_PROBE_ARGS`): a present binary can still be refused.
