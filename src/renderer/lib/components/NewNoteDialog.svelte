@@ -116,7 +116,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown}>
   <Dialog width={560} zIndex="var(--z-spawned)" onClose={onCancel} titleId="new-note-title">
-    {#snippet eyebrow()}New{/snippet}
     {#snippet title()}{selectedType ? `New ${selectedType.label}` : 'New Note'}{/snippet}
     {#snippet body()}
       <div class="body-inner">

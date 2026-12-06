@@ -22,7 +22,6 @@
 </script>
 
 <Dialog width={640} onClose={onClose} titleId="shortcuts-title">
-  {#snippet eyebrow()}Help{/snippet}
   {#snippet title()}Keyboard Shortcuts{/snippet}
   {#snippet body()}
     {#if groups.length === 0}

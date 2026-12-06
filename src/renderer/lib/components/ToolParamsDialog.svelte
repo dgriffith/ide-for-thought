@@ -64,8 +64,8 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div onkeydown={handleKeydown} bind:this={wrapperEl}>
   <Dialog width={460} onClose={onCancel} titleId="tool-params-title">
-    {#snippet eyebrow()}{tool.description || 'Tool'}{/snippet}
     {#snippet title()}{tool.name}{/snippet}
+    {#snippet subtitle()}{tool.description}{/snippet}
     {#snippet body()}
       {#if tool.longDescription}
         <p class="tool-info">{tool.longDescription}</p>

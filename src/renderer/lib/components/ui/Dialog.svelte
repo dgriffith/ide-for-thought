@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import Eyebrow from './Eyebrow.svelte';
 
   interface Props {
     /** Card width in px. Spec defaults: confirm 440, prompt 460, palette 640. */
@@ -19,9 +18,10 @@
      *  already-open modal (prompt/confirm/…) must outrank it — pass
      *  `var(--z-spawned)` (see tests/renderer/z-index-layering.test.ts). */
     zIndex?: string;
-    /** Header eyebrow (mono-uppercase). */
-    eyebrow?: Snippet;
-    /** Header title (display-serif H1). */
+    /** Header title (display-serif H1). There is deliberately no eyebrow
+     *  slot above it: the mono-uppercase label every dialog used to carry
+     *  ("Export" over "Export as PDF") repeated the title or named the
+     *  feature, and a title that needs context gets a `subtitle`. */
     title?: Snippet;
     /** Optional one-line explainer directly under the title — for a dialog
      *  whose title alone doesn't carry enough context (e.g. "which source
@@ -42,7 +42,6 @@
     onClose,
     titleId,
     zIndex = 'var(--z-modal)',
-    eyebrow,
     title,
     subtitle,
     body,
@@ -81,10 +80,9 @@
     aria-labelledby={titleId}
     style:width="{width}px"
   >
-    {#if eyebrow || title}
+    {#if title}
       <header class="card-header">
-        {#if eyebrow}<div class="eyebrow-row"><Eyebrow>{@render eyebrow()}</Eyebrow></div>{/if}
-        {#if title}<h2 class="title" id={titleId}>{@render title()}</h2>{/if}
+        <h2 class="title" id={titleId}>{@render title()}</h2>
         {#if subtitle}<p class="subtitle">{@render subtitle()}</p>{/if}
       </header>
     {/if}
@@ -136,9 +134,6 @@
   }
   .card-header {
     padding: 20px 24px 0;
-  }
-  .eyebrow-row {
-    margin-bottom: 6px;
   }
   .title {
     font-family: var(--font-display);

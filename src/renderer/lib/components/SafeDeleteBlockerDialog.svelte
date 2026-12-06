@@ -37,7 +37,7 @@
     onOpenFirstReference: (source: string, target: string) => void;
   }
 
-  let { selectionCount, targets, blockers, onCancel, onDeleteAnyway, onOpenFirstReference }: Props = $props();
+  let { selectionCount, blockers, onCancel, onDeleteAnyway, onOpenFirstReference }: Props = $props();
 
   // Group blockers by target for the display.
   const grouped = $derived.by(() => {
@@ -56,7 +56,6 @@
 </script>
 
 <Dialog width={640} onClose={onCancel} titleId="safe-delete-blocker-title">
-  {#snippet eyebrow()}SAFE DELETE · {blockedTargetCount} of {targets.length} blocked{/snippet}
   {#snippet title()}
     {#if blockedTargetCount === 1}
       1 note has external references

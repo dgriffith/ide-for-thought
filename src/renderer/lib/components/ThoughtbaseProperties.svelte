@@ -76,7 +76,6 @@
 </script>
 
 <Dialog width={460} onClose={onCancel} titleId="tb-props-title">
-  {#snippet eyebrow()}Thoughtbase{/snippet}
   {#snippet title()}Properties{/snippet}
   {#snippet body()}
     <label class="field-label" for="tb-props-name">Name</label>

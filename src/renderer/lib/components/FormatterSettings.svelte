@@ -71,9 +71,7 @@
 
       {#if !hasAnyFormatterRules}
         <div class="empty-state">
-          No formatter rules are registered yet. Rule sets land per category
-          in follow-up tickets (#155–#161); once any of those merge, rules
-          appear here as rows you can enable.
+          No formatter rules are registered.
         </div>
       {:else}
         <div class="fm-actions">

@@ -206,7 +206,6 @@
 </script>
 
 <Dialog width={720} onClose={onCancel} titleId="export-dialog-title">
-  {#snippet eyebrow()}Export{/snippet}
   {#snippet title()}Export as {groupLabel}{/snippet}
   {#snippet body()}
     {#if loaded && availableScopes.length === 0}
