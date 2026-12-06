@@ -74,7 +74,7 @@ const BUDGETS: Record<string, number> = { // +16: each day named from its conten
   // tick, plus the comment saying why the argument is there.
   'src/renderer/lib/components/Preview.svelte': 1391, // +3: graph:mindmap and the :::mindmap block (#2966); +9: plugins' live blocks — resolved by name at render, hydrated, and re-rendered with Python's effect when a plugin is switched (#2641); +7: park live embeds before the {@html} swap, so a plugin frame in one isn't unloaded (hydrated-block-cache wrinkle 5); +3: the noteActions prop threaded to embedded views (#2774); +1: the card pass comes from the live-block registry (#2624); +6: the column is held by padding so a wide object view can break out, and the room it may take is observed (#2709) — the observer is preview/embed-resize.ts; // −45: a wiki-link's hover is the shared NoteHoverPreview, which owns its delay, grace and broken-link state (#2710); +9: charts take the theme's palette, and re-theme on a theme switch (#2522); +17: the onApplyEdit prop and installing the resize controller (#2666) — the controller itself is preview/embed-resize.ts; +4: re-draw remote images when the policy changes (#1332); +10: re-render when Python is turned on or off, so its cells gain or lose their ▶ (#2822)
   'src/renderer/lib/components/SourceDetail.svelte': 1346,
-  'src/renderer/lib/components/SourcesPanel.svelte': 789,
+  'src/renderer/lib/components/SourcesPanel.svelte': 788, // −1: the due-date dialog's eyebrow became a subtitle (#3108);
   // Three changes stacked here: #2218 (PythonSettings doc + type), #2222
   // (sources.queueCounts signature + its why-comment) and #2220 (searchInNotes
   // returns a union, +1 export). 1360 is the three together, measured.
@@ -108,7 +108,7 @@ const BUDGETS: Record<string, number> = { // +16: each day named from its conten
   // the state from there is a genuine cycle, and `no-cycles.test.ts` follows
   // type-only imports. Below 826 now, so the two raises are more than repaid.
   'src/main/graph/inspection-checks.ts': 614, // −10: unsupported claims and contradictions became SHACL shapes, parsed on first use (#2642); the checks + their registry, split out of health-checks.ts (836 → 234) when checks became a registry (#2627)
-  'src/renderer/lib/components/ExportDialog.svelte': 721, // +9: the PDF style profile picker, remembered per thoughtbase; its field is PdfProfileField.svelte (#2429)
+  'src/renderer/lib/components/ExportDialog.svelte': 720, // −1: no dialog eyebrow (#3108); // +9: the PDF style profile picker, remembered per thoughtbase; its field is PdfProfileField.svelte (#2429)
   'src/renderer/lib/components/ProposalsPanel.svelte': 638, // +12: announce approve/reject outcomes (#2374); +2: bare-key guard (#2377); +5: a plugin proposal's review, from proposals/plugin-review.ts (#2890); +5: the thoughtbase-guide marker, open by default (#2837)
   'src/renderer/lib/components/QueryPanel.svelte': 777, // +7: CM content a11y attrs + AA placeholder (#2375); +11: Open as view, beside the results (#2948)
   // +17 (#2491): the property card's "Also fills {{name}} in the note's body" line, its helper and style.
