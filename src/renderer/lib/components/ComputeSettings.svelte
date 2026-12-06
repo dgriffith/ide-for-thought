@@ -7,6 +7,7 @@
    * The dialog just mounts it for the "compute" tab.
    */
   import { onMount } from 'svelte';
+  import { IS_LINUX, IS_WINDOWS } from '../utils/platform';
   import { computeLanguagesStore } from '../stores/compute-languages.svelte';
   import { api } from '../ipc/client';
   import type { ComputeConsentSummary, PythonProbeResult } from '../../../shared/compute/types';
@@ -270,6 +271,17 @@
       effect when the kernel next starts; use
       <em>Save &amp; Restart Kernel</em> above to apply now.
     </p>
+    {#if IS_LINUX}
+      <p class="hint" data-testid="sandbox-note">
+        On Linux the kernel runs inside bubblewrap, which removes the network
+        entirely while this is off — <code>localhost</code> included.
+      </p>
+    {:else if IS_WINDOWS}
+      <p class="hint" data-testid="sandbox-note">
+        On Windows there is no OS-level sandbox for the kernel yet: this guard
+        runs inside the Python process, where determined code could get past it.
+      </p>
+    {/if}
   </div>
 
   <div class="field">

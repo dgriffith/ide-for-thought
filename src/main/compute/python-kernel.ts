@@ -27,7 +27,7 @@ import type { CellOutput, CellResult, KernelMimeBundle } from '../../shared/comp
 import { startRpcServer, type RpcServer } from './rpc-server';
 import os from 'node:os';
 import { resolvePythonInterpreter, getPythonSettings } from './python-settings';
-import { planKernelLaunch, resolveRealPath } from './sandbox';
+import { planKernelLaunch, resolveRealPath, type KernelSandbox } from './sandbox';
 import { allowlistedEnv, KERNEL_ENV_EXTRA } from '../subprocess-env';
 import {
   createCellDeadlines, cellTimeoutMessage, resolveCellBudgetMs, type CellDeadlines,
@@ -73,6 +73,8 @@ interface KernelState {
   pending: Map<string, PendingCell>;
   rpc: RpcServer;
   deadlines: CellDeadlines;
+  /** The OS boundary the interpreter runs under — decides how it is interrupted. */
+  sandbox: KernelSandbox;
 }
 
 const kernels = new Map<string, KernelState>();
@@ -109,6 +111,9 @@ interface KernelEnvOptions {
   socketPath: string;
   /** Whether network egress is allowed for this kernel (#1413). */
   allowNetwork: boolean;
+  /** The kernel must take interrupts over stdin (#2186): under bubblewrap the
+   *  spawned pid is bwrap, so a SIGINT would end the sandbox, not the cell. */
+  stdinInterrupt?: boolean;
 }
 
 /**
@@ -118,7 +123,7 @@ interface KernelEnvOptions {
  * compute cell — is testable independent of actually spawning a process.
  */
 export function buildKernelEnv(
-  { rootPath, socketPath, allowNetwork }: KernelEnvOptions,
+  { rootPath, socketPath, allowNetwork, stdinInterrupt = false }: KernelEnvOptions,
   source: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   return {
@@ -137,6 +142,9 @@ export function buildKernelEnv(
     // socket guard unless this is exactly '1'; the RPC channel + loopback are
     // always allowed so the guard never severs the kernel's own connection.
     ...(allowNetwork ? { MINERVA_ALLOW_NETWORK: '1' } : {}),
+    // Under bubblewrap the kernel's stdin reader thread takes the interrupt
+    // op (#2186), as it always does on Windows (#2189).
+    ...(stdinInterrupt ? { MINERVA_STDIN_INTERRUPT: '1' } : {}),
     // Force matplotlib's non-interactive Agg backend (#243). Without
     // this, importing pyplot on macOS spawns a Cocoa GUI process
     // that bounces in the dock and leaks across app sessions; we
@@ -169,11 +177,12 @@ async function spawnKernel(rootPath: string): Promise<KernelState> {
     projectRoot: resolveRealPath(rootPath),
     homeDir: resolveRealPath(os.homedir()),
   });
+  logger('compute').info(`kernel sandbox: ${launch.sandbox}`);
   // RPC server up first so the kernel can connect on first import.
   const rpc = await startRpcServer(rootPath);
   const proc = spawn(launch.command, launch.args, {
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: buildKernelEnv({ rootPath, socketPath: rpc.socketPath, allowNetwork }),
+    env: buildKernelEnv({ rootPath, socketPath: rpc.socketPath, allowNetwork, stdinInterrupt: launch.sandbox === 'bubblewrap' }),
   });
 
   const pending = new Map<string, PendingCell>();
@@ -194,7 +203,7 @@ async function spawnKernel(rootPath: string): Promise<KernelState> {
     markTimedOut: (cellId) => { const c = pending.get(cellId); if (c) c.timedOut = true; },
     hardReset: () => { hardResetKernel(state); },
   });
-  const state: KernelState = { rootPath, proc, ready, pending, rpc, deadlines };
+  const state: KernelState = { rootPath, proc, ready, pending, rpc, deadlines, sandbox: launch.sandbox };
 
   const rl = readline.createInterface({ input: proc.stdout });
   rl.on('line', (line) => {
@@ -561,8 +570,10 @@ function sendInterrupt(state: KernelState): InterruptResult {
   try {
     // Windows has no signal Node can deliver — `kill` terminates whatever the
     // signal — so the kernel's stdin reader thread takes an interrupt op and
-    // raises KeyboardInterrupt in the cell itself (#2189).
-    if (process.platform === 'win32') state.proc.stdin.write(JSON.stringify({ op: 'interrupt' }) + '\n');
+    // raises KeyboardInterrupt in the cell itself (#2189). Under bubblewrap
+    // the spawned pid is bwrap, the interpreter's parent, and a SIGINT there
+    // ends the sandbox instead of the cell (#2186) — same op.
+    if (process.platform === 'win32' || state.sandbox === 'bubblewrap') state.proc.stdin.write(JSON.stringify({ op: 'interrupt' }) + '\n');
     else state.proc.kill('SIGINT');
     return { ok: true };
   } catch {

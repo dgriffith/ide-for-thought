@@ -7,14 +7,20 @@
  * platform + availability are injected.
  */
 import { describe, it, expect } from 'vitest';
+import { silenceLogTags } from '../../helpers/quiet-logs';
 import {
   buildKernelSandboxProfile,
   planKernelLaunch,
   SANDBOX_EXEC,
   SANDBOX_UNAVAILABLE_ERROR,
+  BWRAP,
+  LINUX_SANDBOX_UNAVAILABLE_ERROR,
+  buildBwrapArgs,
 } from '../../../src/main/compute/sandbox';
 
 const PATHS = { projectRoot: '/private/tb', homeDir: '/Users/me' };
+
+silenceLogTags('compute');
 
 describe('buildKernelSandboxProfile (#1329 P1/P2)', () => {
   it('denies IP egress and re-allows loopback when network is off', () => {
@@ -82,13 +88,75 @@ describe('planKernelLaunch (#1329 P1)', () => {
     ).toThrow(SANDBOX_UNAVAILABLE_ERROR);
   });
 
-  it('runs the interpreter directly on non-darwin (dev/CI — we ship macOS)', () => {
-    const launch = planKernelLaunch('/usr/bin/python3', '/k/kernel.py', {
-      allowNetwork: false,
-      platform: 'linux',
-      sandboxAvailable: false,
-      ...PATHS,
+  it('names the boundary it chose', () => {
+    expect(planKernelLaunch('/py', '/k.py', { allowNetwork: false, ...macOpts }).sandbox).toBe('seatbelt');
+  });
+
+  it('runs the interpreter directly on Windows — no OS sandbox exists for it yet (#2187)', () => {
+    const launch = planKernelLaunch('/usr/bin/python3', '/k/kernel.py', { allowNetwork: false, platform: 'win32', ...PATHS });
+    expect(launch).toEqual({ command: '/usr/bin/python3', args: ['-E', '-u', '/k/kernel.py'], sandbox: 'none' });
+  });
+});
+
+describe('planKernelLaunch on Linux — bubblewrap (#2186)', () => {
+  const noFs = { isDirectory: () => false, isFile: () => false };
+  const linux = { platform: 'linux' as const, linuxSandboxAvailable: true, tmpDirs: ['/tmp'], fsProbe: noFs, ...PATHS };
+
+  it('wraps the interpreter in bwrap: read-only root, writable project + temp (try-bound: a missing root must not stop the kernel), fresh /dev and /proc, no network', () => {
+    const launch = planKernelLaunch('/usr/bin/python3', '/k/kernel.py', { allowNetwork: false, ...linux });
+    expect(launch.command).toBe(BWRAP);
+    expect(launch.sandbox).toBe('bubblewrap');
+    expect(launch.args).toEqual([
+      '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
+      '--bind-try', PATHS.projectRoot, PATHS.projectRoot,
+      '--bind-try', '/tmp', '/tmp',
+      '--unshare-net',
+      '--die-with-parent',
+      '--',
+      '/usr/bin/python3', '-E', '-u', '/k/kernel.py',
+    ]);
+  });
+
+  it('keeps the network namespace when network is allowed, and the filesystem rules regardless', () => {
+    const launch = planKernelLaunch('/py', '/k.py', { allowNetwork: true, ...linux });
+    expect(launch.args).not.toContain('--unshare-net');
+    expect(launch.args.slice(0, 7)).toEqual(['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']);
+    expect(launch.args).toContain('--die-with-parent');
+  });
+
+  it('masks each secret location that exists — a directory with an empty tmpfs, a file with /dev/null — after the writable binds', () => {
+    const dirs = new Set([`${PATHS.homeDir}/.ssh`, `${PATHS.homeDir}/.config`, `${PATHS.homeDir}/.local/share/keyrings`]);
+    const files = new Set([`${PATHS.homeDir}/.netrc`]);
+    const args = buildBwrapArgs({
+      allowNetwork: false, projectRoot: PATHS.projectRoot, homeDir: PATHS.homeDir, tmpDirs: ['/tmp'],
+      fsProbe: { isDirectory: (p) => dirs.has(p), isFile: (p) => files.has(p) },
     });
-    expect(launch).toEqual({ command: '/usr/bin/python3', args: ['-E', '-u', '/k/kernel.py'] });
+    const masks = args.slice(args.indexOf('--die-with-parent') + 1, args.indexOf('--'));
+    expect(masks).toEqual([
+      '--tmpfs', `${PATHS.homeDir}/.ssh`,
+      '--tmpfs', `${PATHS.homeDir}/.config`,
+      '--ro-bind', '/dev/null', `${PATHS.homeDir}/.netrc`,
+      '--tmpfs', `${PATHS.homeDir}/.local/share/keyrings`,
+    ]);
+    // Nothing is mounted for a location that isn't there: bwrap would refuse to create it on the read-only root.
+    expect(masks).not.toContain(`${PATHS.homeDir}/.aws`);
+  });
+
+  it('binds every temp dir it is given, once each', () => {
+    const args = buildBwrapArgs({ allowNetwork: true, ...PATHS, tmpDirs: ['/tmp', '/var/tmp'], fsProbe: noFs });
+    expect(args.join(' ')).toContain('--bind-try /tmp /tmp --bind-try /var/tmp /var/tmp');
+  });
+
+  it('fails closed in a packaged build when bwrap is unavailable', () => {
+    expect(() =>
+      planKernelLaunch('/py', '/k.py', { allowNetwork: false, ...linux, linuxSandboxAvailable: false, packaged: true }),
+    ).toThrow(LINUX_SANDBOX_UNAVAILABLE_ERROR);
+  });
+
+  it('runs the interpreter directly in a checkout or CI without bwrap, saying so', () => {
+    const launch = planKernelLaunch('/usr/bin/python3', '/k/kernel.py', {
+      allowNetwork: false, ...linux, linuxSandboxAvailable: false, packaged: false,
+    });
+    expect(launch).toEqual({ command: '/usr/bin/python3', args: ['-E', '-u', '/k/kernel.py'], sandbox: 'none' });
   });
 });

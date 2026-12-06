@@ -114,7 +114,10 @@ Rosetta translates x86_64 → arm64 only.
 ### 5. Linux and Windows
 
 **Linux (#2182)** — `pnpm build` on Linux makes an x64 `.deb` and `.rpm`
-(`MakerDeb` / `MakerRpm`, scoped to `linux`). The rpm maker needs `rpmbuild`
+(`MakerDeb` / `MakerRpm`, scoped to `linux`); both declare a dependency on
+`bubblewrap`, the compute kernel's OS sandbox on Linux (#2186,
+`docs/architecture/compute-sandbox.md`) — a packaged build refuses to run
+Python cells without `bwrap`. The rpm maker needs `rpmbuild`
 (`sudo apt-get install rpm` on Ubuntu), and as of 2026-12 it needs Ubuntu
 24.04's rpm: 26.04's lays the build tree out as `BUILD/<name>-<ver>-build/`,
 where electron-installer-redhat 4.0.0's `cp -r usr/*` finds nothing — so

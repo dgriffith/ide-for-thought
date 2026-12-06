@@ -273,8 +273,10 @@ const config: ForgeConfig = {
   makers: [
     new MakerZIP({}, ['darwin']),
     new MakerDMG({ icon: path.resolve(process.cwd(), 'assets', 'Minerva.icns') }),
-    new MakerDeb({ options: linuxPackageOptions() }, ['linux']),
-    new MakerRpm({ options: { ...linuxPackageOptions(), license: 'MIT' } }, ['linux']),
+    // bubblewrap: the compute kernel's OS sandbox on Linux (#2186). A packaged
+    // build refuses compute without it, so the package asks for it.
+    new MakerDeb({ options: { ...linuxPackageOptions(), depends: ['bubblewrap'] } }, ['linux']),
+    new MakerRpm({ options: { ...linuxPackageOptions(), license: 'MIT', requires: ['bubblewrap'] } }, ['linux']),
     new MakerSquirrel({
       authors: 'Dave Griffith',
       description: 'A markdown IDE for knowledge bases backed by an RDF graph',

@@ -83,7 +83,14 @@ unencrypted because Chromium's fallback "encrypts" with a key compiled into
 the browser, and an `enc:v1:` tag on that would make Settings claim protection
 that doesn't exist. `secretStorageStatus()` reports which case applies, AI
 settings and MCP settings show a persistent note, and the first plaintext
-write in a process logs one `[secrets]` warning. Nothing is refused, because
+write in a process logs one `[secrets]` warning. Which Linux backend Chromium
+picks (`gnome-libsecret`, `kwallet6`, … or `basic_text`) is Electron's
+`--password-store` switch; Minerva doesn't expose it in Settings (#2190) — a
+desktop session with a running Secret Service is detected on its own, and a
+user on a bare window manager who runs one can pass
+`--password-store=gnome-libsecret` on the command line, which is Electron's
+documented knob rather than a second one to keep in step with it. Nothing is
+refused, because
 refusing a key on a machine with no keyring would leave the app unusable
 there. The files are owner-only (0600 on macOS and Linux, #2562; by ACL on
 Windows, #2190) either way. macOS always has the
