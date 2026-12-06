@@ -74,6 +74,12 @@ describe('buildKernelEnv (#2105)', () => {
     expect(actual.MINERVA_ALLOW_NETWORK).toBe('1');
   });
 
+  it('asks the kernel to take interrupts over stdin only under bubblewrap (#2186)', () => {
+    const base = { rootPath: '/p', socketPath: '/tmp/s.sock', allowNetwork: false };
+    expect(buildKernelEnv(base).MINERVA_STDIN_INTERRUPT).toBeUndefined();
+    expect(buildKernelEnv({ ...base, stdinInterrupt: true }).MINERVA_STDIN_INTERRUPT).toBe('1');
+  });
+
   it('sets no PYTHONPATH: the root must never be searched ahead of the stdlib (#2555)', () => {
     h.root = path.join('/fake', 'Resources', 'resources');
     const rootPath = '/Users/test/packaged-project';

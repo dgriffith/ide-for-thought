@@ -231,8 +231,8 @@ assumed:
   that pid lands on bwrap — a `SIGINT` ended the sandbox ("kernel exited
   (signal SIGINT)") instead of interrupting the cell. So under bubblewrap the
   kernel interrupts a cell **over stdin**, the way it does on Windows
-  (#2189): the kernel's reader thread raises `SIGINT` inside the interpreter
-  itself. Stopping the kernel kills bwrap, which takes the interpreter with
+  (#2189): main sets `MINERVA_STDIN_INTERRUPT=1`, and the kernel's reader
+  thread raises `SIGINT` inside the interpreter itself. Stopping the kernel kills bwrap, which takes the interpreter with
   it. The integration test pins the parent relationship so a future flag
   can't quietly change which process signals reach.
 - **A `/dev/null` bind over a file is unreadable, not empty.** An unprivileged

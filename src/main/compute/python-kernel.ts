@@ -111,6 +111,9 @@ interface KernelEnvOptions {
   socketPath: string;
   /** Whether network egress is allowed for this kernel (#1413). */
   allowNetwork: boolean;
+  /** The kernel must take interrupts over stdin (#2186): under bubblewrap the
+   *  spawned pid is bwrap, so a SIGINT would end the sandbox, not the cell. */
+  stdinInterrupt?: boolean;
 }
 
 /**
@@ -120,7 +123,7 @@ interface KernelEnvOptions {
  * compute cell — is testable independent of actually spawning a process.
  */
 export function buildKernelEnv(
-  { rootPath, socketPath, allowNetwork }: KernelEnvOptions,
+  { rootPath, socketPath, allowNetwork, stdinInterrupt = false }: KernelEnvOptions,
   source: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   return {
@@ -139,6 +142,9 @@ export function buildKernelEnv(
     // socket guard unless this is exactly '1'; the RPC channel + loopback are
     // always allowed so the guard never severs the kernel's own connection.
     ...(allowNetwork ? { MINERVA_ALLOW_NETWORK: '1' } : {}),
+    // Under bubblewrap the kernel's stdin reader thread takes the interrupt
+    // op (#2186), as it always does on Windows (#2189).
+    ...(stdinInterrupt ? { MINERVA_STDIN_INTERRUPT: '1' } : {}),
     // Force matplotlib's non-interactive Agg backend (#243). Without
     // this, importing pyplot on macOS spawns a Cocoa GUI process
     // that bounces in the dock and leaks across app sessions; we
@@ -176,7 +182,7 @@ async function spawnKernel(rootPath: string): Promise<KernelState> {
   const rpc = await startRpcServer(rootPath);
   const proc = spawn(launch.command, launch.args, {
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: buildKernelEnv({ rootPath, socketPath: rpc.socketPath, allowNetwork }),
+    env: buildKernelEnv({ rootPath, socketPath: rpc.socketPath, allowNetwork, stdinInterrupt: launch.sandbox === 'bubblewrap' }),
   });
 
   const pending = new Map<string, PendingCell>();

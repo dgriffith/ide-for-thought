@@ -478,14 +478,17 @@ def exec_cell(req):
 # (signal.raise_signal runs the C handler, which is what also wakes a
 # blocking time.sleep — _thread.interrupt_main sets the flag but not that
 # event), and every other line goes on a queue the main loop reads exactly as
-# it read stdin. POSIX keeps the plain readline.
+# it read stdin. POSIX keeps the plain readline — except under bubblewrap
+# (#2186), where the spawned pid is bwrap, the interpreter's parent, and a
+# SIGINT there ends the sandbox instead of the cell: main then sets
+# MINERVA_STDIN_INTERRUPT=1 and the same reader thread takes the op.
 #
 # The thread reads a PRIVATE duplicate of the pipe, and fd 0 / sys.stdin are
 # pointed at NUL: on Windows, a synchronous read pending on a pipe handle
 # blocks other calls on it, and the buffered sys.stdin holds its lock for the
 # whole readline — `import pandas` hung behind it. Cell code calling input()
 # now reads EOF, rather than the protocol stream.
-_THREADED_STDIN = os.name == 'nt'
+_THREADED_STDIN = os.name == 'nt' or os.environ.get('MINERVA_STDIN_INTERRUPT') == '1'
 _executing = False
 
 
