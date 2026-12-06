@@ -44,17 +44,17 @@ export function supportsSystemAudioCapture(platform: string, osRelease: string):
 }
 
 /**
- * `supportsSystemAudioCapture` with the reason when it's false (#2985): what
- * the recording UI says when it records the microphone alone. Windows
- * (WASAPI loopback) and Linux (the sink's monitor source) have no capture
- * path yet, so the UI says so up front rather than promising the other side
- * of the call.
+ * How this machine records system audio, or why it can't (#2985): the tap
+ * helper on macOS 14.2+, Chromium's loopback capture on Windows
+ * (`system-audio-loopback.ts`), the sink's monitor source on Linux. The
+ * reason is what the recording UI says when it records the microphone alone.
  */
 export function systemAudioSupport(platform: string, osRelease: string): SystemAudioSupport {
-  if (supportsSystemAudioCapture(platform, osRelease)) return { supported: true };
+  if (supportsSystemAudioCapture(platform, osRelease)) return { supported: true, via: 'tap' };
   if (platform === 'darwin') return { supported: false, reason: 'System audio needs macOS 14.2 or later.' };
-  const os = platform === 'win32' ? 'Windows' : platform === 'linux' ? 'Linux' : 'this system';
-  return { supported: false, reason: `Minerva can't record system audio on ${os} yet.` };
+  if (platform === 'win32') return { supported: true, via: 'loopback' };
+  if (platform === 'linux') return { supported: true, via: 'monitor' };
+  return { supported: false, reason: "Minerva can't record system audio on this system." };
 }
 
 /** Where the built helper is, in a checkout or the packaged app. */

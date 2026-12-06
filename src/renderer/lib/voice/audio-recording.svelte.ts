@@ -21,7 +21,9 @@ import type { EditorView } from '@codemirror/view';
 import { api } from '../ipc/client';
 import { getNotebaseStore } from '../stores/notebase.svelte';
 import { getEditorStore } from '../stores/editor.svelte';
-import { startRecording, decodeAudioFile, micErrorMessage, type RecordingSession, type SystemAudioTap } from './recorder';
+import { startRecording, decodeAudioFile, micErrorMessage, type RecordingSession, type SystemAudioSource, type SystemAudioTap } from './recorder';
+import { loopbackSource, monitorSource } from './system-audio-sources';
+import type { SystemAudioVia } from '../../../shared/system-audio';
 import { getVoiceStore, sharedTranscriber } from './voice.svelte';
 import { TARGET_SAMPLE_RATE } from './pcm';
 import { planSegments } from './segments';
@@ -65,6 +67,8 @@ let meeting = $state(false);
 /** A meeting recording this machine can only take from the microphone, and
  *  why (#2985): shown beside the recording, once, instead of failing it. */
 let micOnlyReason = $state<string | null>(null);
+/** How the current meeting recording takes system audio (#2985). */
+let via: SystemAudioVia | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 /** The note that was active when recording started — where the embed goes. */
 let startNote: string | null = null;
@@ -83,6 +87,14 @@ const systemAudioTap: SystemAudioTap = {
   onChunk: (cb) => api.app.onSystemAudio(cb),
 };
 
+/** The system-audio source for `via` (#2985): the tap on macOS, Chromium's
+ *  loopback on Windows (armed in main first), the sink's monitor on Linux. */
+function systemAudioSource(kind: SystemAudioVia): SystemAudioSource {
+  if (kind === 'tap') return systemAudioTap;
+  if (kind === 'loopback') return loopbackSource(() => api.app.armSystemAudioLoopback());
+  return monitorSource();
+}
+
 /** Start recording from the default microphone — with `systemAudio`, a
  *  meeting recording that also captures what the computer plays (#2731).
  *  Where this machine can't capture that (Windows and Linux today, older
@@ -94,16 +106,19 @@ async function start(viewGetter: ViewGetter, opts: { systemAudio?: boolean } = {
     error = 'Finish dictating before starting a recording.';
     return;
   }
-  let withSystemAudio = !!opts.systemAudio;
+  let source: SystemAudioSource | null = null;
   micOnlyReason = null;
-  if (withSystemAudio) {
+  via = null;
+  if (opts.systemAudio) {
     const support = await api.app.supportsSystemAudio();
-    if (!support.supported) {
-      withSystemAudio = false;
+    if (support.supported) {
+      via = support.via;
+      source = systemAudioSource(support.via);
+    } else {
       micOnlyReason = support.reason;
     }
   }
-  meeting = withSystemAudio;
+  meeting = source !== null;
   const editor = getEditorStore();
   getView = viewGetter;
   startNote = editor.activeNoteTab ? editor.activeFilePath : null;
@@ -111,7 +126,7 @@ async function start(viewGetter: ViewGetter, opts: { systemAudio?: boolean } = {
   status = 'starting';
   let started: RecordingSession;
   try {
-    started = await startRecording(meeting ? { systemAudio: systemAudioTap } : {});
+    started = await startRecording(source ? { systemAudio: source } : {});
   } catch (e) {
     logger('voice').error('recording start failed:', e);
     error = micErrorMessage(e);
@@ -122,6 +137,12 @@ async function start(viewGetter: ViewGetter, opts: { systemAudio?: boolean } = {
   if (status !== 'starting') {
     started.cancel();
     return;
+  }
+  // The system source couldn't open (no monitor device, loopback refused):
+  // the recording went ahead from the mic, and the indicator says so.
+  if (started.micOnlyReason) {
+    micOnlyReason = started.micOnlyReason;
+    meeting = false;
   }
   session = started;
   startedAt = new Date();
@@ -169,9 +190,13 @@ async function stop(): Promise<void> {
     }
     // A missing macOS permission doesn't fail the capture; it records silence
     // where the call should be. Say so rather than let it pass as a success.
+    // A loopback or monitor source that stayed silent gets the same line,
+    // without the macOS directions (#2985).
     if (s.heardSystemAudio() === false) {
-      error = 'The recording was saved, but no system audio came through. If a call was playing, '
-        + 'allow Minerva under System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only.';
+      error = via === 'tap'
+        ? 'The recording was saved, but no system audio came through. If a call was playing, '
+          + 'allow Minerva under System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only.'
+        : 'The recording was saved, but no system audio came through. If a call was playing, check that it played through the default output device.';
     }
   } catch (e) {
     logger('voice').error('stopping recording failed:', e);

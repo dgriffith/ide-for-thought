@@ -2,6 +2,7 @@
 
 exports[`IPC registration contract (#997) > matches the known set of registered channels (snapshot catches drops/renames) 1`] = `
 [
+  "app:armSystemAudioLoopback",
   "app:getInfo",
   "app:getShortcuts",
   "app:getSystemLocale",

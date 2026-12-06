@@ -13,6 +13,9 @@
  */
 
 import { TARGET_SAMPLE_RATE, toMono16k } from './pcm';
+import { SystemAudioUnavailableError, type SystemAudioStream } from './system-audio-sources';
+
+export type { SystemAudioStream } from './system-audio-sources';
 
 /** A live capture session. `stop()` resolves with Whisper-ready samples. */
 export interface RecordingSession {
@@ -24,6 +27,9 @@ export interface RecordingSession {
   /** For a recording with system audio (#2731): whether any came through.
    *  Null for a mic-only recording. */
   heardSystemAudio(): boolean | null;
+  /** System audio was asked for but this recording has only the mic, and why
+   *  (#2985) — the system source couldn't open. Null otherwise. */
+  micOnlyReason: string | null;
   /** Abandon capture without producing samples (release the mic). */
   cancel(): void;
 }
@@ -76,14 +82,23 @@ export interface SystemAudioTap {
   onChunk(cb: (chunk: Uint8Array) => void): () => void;
 }
 
+/** Where system audio comes from: main's tap (macOS), or a stream the
+ *  renderer opens itself (Windows loopback, a Linux monitor device, #2985). */
+export type SystemAudioSource = SystemAudioTap | SystemAudioStream;
+
+function isTap(source: SystemAudioSource): source is SystemAudioTap {
+  return 'onChunk' in source;
+}
+
 export interface RecordingOptions {
   /**
    * Also record the sound the computer plays — the other side of a call
-   * (#2731). Mixed with the mic into one track. Needs macOS 14.2+ and the
-   * System Audio Recording permission, asked for the tap's helper; elsewhere
-   * the caller leaves it out and records the mic alone (#2985).
+   * (#2731). Mixed with the mic into one track. On macOS the tap needs 14.2+
+   * and the System Audio Recording permission, asked for the tap's helper. A
+   * stream source that can't open doesn't fail the recording: it goes ahead
+   * mic-only, with the reason on the session (#2985).
    */
-  systemAudio?: SystemAudioTap;
+  systemAudio?: SystemAudioSource;
 }
 
 /**
@@ -99,17 +114,22 @@ export async function startRecording(opts: RecordingOptions = {}): Promise<Recor
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
   if (!opts.systemAudio) {
-    return recordStream(mic, () => stopTracks(mic), () => null);
+    return recordStream(mic, () => stopTracks(mic), () => null, null);
   }
 
   let mix: SystemAudioMix;
   try {
-    mix = await mixWithSystemAudio(mic, opts.systemAudio);
+    mix = isTap(opts.systemAudio)
+      ? await mixWithSystemAudio(mic, opts.systemAudio)
+      : await mixWithSystemStream(mic, opts.systemAudio);
   } catch (err) {
+    if (err instanceof SystemAudioUnavailableError) {
+      return recordStream(mic, () => stopTracks(mic), () => null, err.reason);
+    }
     stopTracks(mic);
     throw err;
   }
-  return recordStream(mix.stream, mix.release, mix.heardSound);
+  return recordStream(mix.stream, mix.release, mix.heardSound, null);
 }
 
 function stopTracks(stream: MediaStream): void {
@@ -189,11 +209,54 @@ async function mixWithSystemAudio(mic: MediaStream, tap: SystemAudioTap): Promis
   };
 }
 
+/** How often the stream mix is probed for sound; silence is what a muted or
+ *  wrong source gives, not an error. */
+const SYSTEM_AUDIO_PROBE_MS = 250;
+
+/**
+ * Mix `mic` with a system-audio stream the renderer opened (#2985): Windows
+ * loopback (which arrives beside a screen track, stopped here at once) or a
+ * Linux monitor device. An `AnalyserNode` on the system side answers
+ * `heardSound`, so a recording that got no system audio can say so, as the
+ * tap path does.
+ */
+async function mixWithSystemStream(mic: MediaStream, source: SystemAudioStream): Promise<SystemAudioMix> {
+  const system = await source.open();
+  for (const track of system.getVideoTracks()) track.stop();
+
+  const ctx = new AudioContext();
+  const destination = ctx.createMediaStreamDestination();
+  ctx.createMediaStreamSource(mic).connect(destination);
+  const systemNode = ctx.createMediaStreamSource(system);
+  systemNode.connect(destination);
+  const analyser = ctx.createAnalyser();
+  systemNode.connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  let heard = false;
+  const probe = setInterval(() => {
+    if (heard) return;
+    analyser.getFloatTimeDomainData(samples);
+    if (samples.some((x) => Math.abs(x) > 1e-4)) heard = true;
+  }, SYSTEM_AUDIO_PROBE_MS);
+
+  return {
+    stream: destination.stream,
+    heardSound: () => heard,
+    release: () => {
+      clearInterval(probe);
+      stopTracks(system);
+      stopTracks(mic);
+      void ctx.close();
+    },
+  };
+}
+
 /** Record `stream` until stopped; `release` frees its sources afterwards. */
 function recordStream(
   stream: MediaStream,
   release: () => void,
   heardSystemAudio: () => boolean | null,
+  micOnlyReason: string | null,
 ): RecordingSession {
   const mimeType = preferredMimeType();
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -226,6 +289,7 @@ function recordStream(
     },
     stopBlob,
     heardSystemAudio,
+    micOnlyReason,
     cancel() {
       try {
         recorder.onstop = null;

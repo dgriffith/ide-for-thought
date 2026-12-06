@@ -650,6 +650,10 @@ export interface AppApi {
    *  its format once it's running. Rejects if it can't start (#2731). */
   startSystemAudio(): Promise<{ sampleRate: number; channels: number }>;
   stopSystemAudio(): Promise<void>;
+  /** Windows (#2985): arm main so the next `getDisplayMedia` from this window
+   *  gets Chromium's loopback audio, once, within a few seconds. Rejects where
+   *  loopback isn't the capture path. */
+  armSystemAudioLoopback(): Promise<void>;
   /** The tap's PCM: interleaved float32, whole frames. Returns an unsubscribe. */
   onSystemAudio(cb: (chunk: Uint8Array) => void): () => void;
 }
