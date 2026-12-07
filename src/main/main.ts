@@ -38,6 +38,7 @@ import { logger } from '../shared/logger';
 import { cliModeArgs, runCliMode } from './cli-mode';
 import { handleSecondInstance } from './single-instance';
 import { handleSquirrelEvent, squirrelEvent } from './squirrel-events';
+import { refreshInstalledCliShim } from './cli-shim';
 
 // `minerva` CLI (#2565): the shim runs this binary with `--minerva-cli`. In
 // that mode the app never starts — the bundled CLI runs and exits — so it is
@@ -48,7 +49,12 @@ const cliArgs = cliModeArgs(process.argv, process.env);
 // See squirrel-events.ts.
 const squirrel = cliArgs ? null : squirrelEvent(process.argv, process.platform);
 if (cliArgs) runCliMode(cliArgs);
-else if (squirrel) handleSquirrelEvent(squirrel, { exePath: process.execPath, quit: () => app.quit() });
+else if (squirrel) {
+  // An update puts the exe in a new app-<version> folder: a `minerva` launcher
+  // installed on PATH follows it (#1440), before the shortcuts are redone.
+  if (squirrel === 'updated') refreshInstalledCliShim();
+  handleSquirrelEvent(squirrel, { exePath: process.execPath, quit: () => app.quit() });
+}
 else startApp();
 
 function startApp(): void {
