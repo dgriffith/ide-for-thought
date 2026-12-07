@@ -98,7 +98,7 @@ describe('Electron fuse policy (#2366)', () => {
     // The shim runs the binary in CLI mode (cli-mode.ts). A shim that set
     // ELECTRON_RUN_AS_NODE again would silently do nothing with the fuse off —
     // and turning the fuse back on to "fix" it reopens arbitrary JS as Minerva.
-    const src = fs.readFileSync(path.join(ROOT, 'src', 'main', 'cli-install.ts'), 'utf-8');
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'main', 'cli-shim.ts'), 'utf-8');
     expect(src).not.toMatch(/ELECTRON_RUN_AS_NODE=1/);
     expect(src).toMatch(/CLI_MODE_FLAG/);
     expect(FUSE_POLICY.find((f) => f.name === 'RunAsNode')?.enabled).toBe(false);

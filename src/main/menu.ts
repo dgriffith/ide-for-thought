@@ -779,9 +779,10 @@ function buildHelpMenu(isMac: boolean): Electron.MenuItemConstructorOptions {
         label: 'Report an Issue…',
         click: () => { void shell.openExternal(ISSUES_URL); },
       },
-      // Expose the headless `minerva` CLI on PATH (#1437). macOS/Linux only —
-      // the launcher is an sh shim; Windows is a follow-up.
-      ...(isMac
+      // Expose the headless `minerva` CLI on PATH (#1437): an sh shim on macOS, a
+      // .cmd on Windows (#1440). Not on Linux, where the .deb / .rpm already put
+      // `minerva` on PATH (forge's `bin`).
+      ...(isMac || process.platform === 'win32'
         ? [
             { type: 'separator' as const },
             {
