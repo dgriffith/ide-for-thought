@@ -74,54 +74,69 @@ describe('ci.yml and bench.yml never sign', () => {
   });
 });
 
-describe('release.yml sets the flag on its signed build, and nowhere else', () => {
-  const wf = workflow('release.yml');
-  const job = wf.jobs?.['build-macos'];
-  const steps = job?.steps ?? [];
+/** The two signed builds, each gated on its platform's secrets (#2183 added Windows). */
+const SIGNED_JOBS = [
+  { job: 'build-macos', gate: 'HAS_SIGNING', prep: /Prepare macOS signing/, verify: /codesign --verify/ },
+  { job: 'build-windows', gate: 'HAS_WINDOWS_SIGNING', prep: /Prepare Windows signing/, verify: /Get-AuthenticodeSignature/ },
+];
 
-  it('parses — an empty scan would pass vacuously', () => {
-    expect(steps.length).toBeGreaterThan(10);
-  });
+describe('release.yml sets the flag on its signed builds, and nowhere else', () => {
+  const wf = workflow('release.yml');
 
   it('not at workflow or job scope, and never exported through $GITHUB_ENV', () => {
     expect(Object.keys(wf.env ?? {})).not.toContain(FLAG);
-    expect(Object.keys(job?.env ?? {})).not.toContain(FLAG);
-    for (const s of steps) {
-      const run = s.run ?? '';
-      if (run.includes('GITHUB_ENV')) expect(run, `step "${s.name}" exports ${FLAG}`).not.toContain(FLAG);
+    for (const [name, job] of Object.entries(wf.jobs ?? {})) {
+      expect(Object.keys(job.env ?? {}), `job ${name}`).not.toContain(FLAG);
+      for (const s of job.steps ?? []) {
+        const run = s.run ?? '';
+        if (run.includes('GITHUB_ENV')) expect(run, `step "${s.name}" exports ${FLAG}`).not.toContain(FLAG);
+      }
     }
   });
 
-  it('exactly one step builds with the flag, gated on the signing secrets', () => {
-    const signed = steps.filter(setsFlag);
-    expect(signed.map((s) => s.name)).toHaveLength(1);
-    expect(signed[0]!.if).toMatch(/env\.HAS_SIGNING == 'true'/);
+  it('only the two signed builds set it — Linux stays unsigned by convention', () => {
+    const where = Object.entries(wf.jobs ?? {}).flatMap(([name, job]) => (job.steps ?? []).filter(setsFlag).map(() => name));
+    expect(where.sort()).toEqual(SIGNED_JOBS.map((j) => j.job).sort());
   });
 
-  it('a secretless run still builds, unsigned, on the complementary condition', () => {
-    const unsigned = steps.filter((s) => /^pnpm build\s*$/.test((s.run ?? '').trim()));
-    expect(unsigned).toHaveLength(1);
-    expect(unsigned[0]!.if).toMatch(/env\.HAS_SIGNING != 'true'/);
-  });
+  describe.each(SIGNED_JOBS)('$job', ({ job: jobName, gate, prep, verify }) => {
+    const steps = wf.jobs?.[jobName]?.steps ?? [];
 
-  it('runs after the signing prep and before the signature verification', () => {
-    const prep = steps.findIndex((s) => /Prepare macOS signing/.test(s.name ?? ''));
-    const build = steps.findIndex(setsFlag);
-    const verify = steps.findIndex((s) => /codesign --verify/.test(s.run ?? ''));
-    expect(prep).toBeGreaterThanOrEqual(0);
-    expect(build).toBeGreaterThan(prep);
-    expect(verify).toBeGreaterThan(build);
-    // The verification is gated identically, so a signed build is always checked.
-    expect(steps[verify]!.if).toBe(steps[build]!.if);
-  });
+    it('parses — an empty scan would pass vacuously', () => {
+      expect(steps.length).toBeGreaterThan(10);
+    });
 
-  it('no later step repackages (so none needs the flag)', () => {
-    const lastBuild = Math.max(
-      steps.findIndex(setsFlag),
-      steps.findIndex((s) => /^pnpm build\s*$/.test((s.run ?? '').trim())),
-    );
-    const later = steps.slice(lastBuild + 1).filter((s) => /electron-forge|pnpm (build|package|make)\b/.test(s.run ?? ''));
-    expect(later.map((s) => s.name)).toEqual([]);
+    it('exactly one step builds with the flag, gated on the signing secrets', () => {
+      const signed = steps.filter(setsFlag);
+      expect(signed.map((s) => s.name)).toHaveLength(1);
+      expect(signed[0]!.if).toMatch(new RegExp(`env\\.${gate} == 'true'`));
+    });
+
+    it('a secretless run still builds, unsigned, on the complementary condition', () => {
+      const unsigned = steps.filter((s) => /^pnpm build\s*$/.test((s.run ?? '').trim()));
+      expect(unsigned).toHaveLength(1);
+      expect(unsigned[0]!.if).toMatch(new RegExp(`env\\.${gate} != 'true'`));
+    });
+
+    it('runs after the signing prep and before the signature verification', () => {
+      const prepAt = steps.findIndex((s) => prep.test(s.name ?? ''));
+      const build = steps.findIndex(setsFlag);
+      const verifyAt = steps.findIndex((s) => verify.test(s.run ?? ''));
+      expect(prepAt).toBeGreaterThanOrEqual(0);
+      expect(build).toBeGreaterThan(prepAt);
+      expect(verifyAt).toBeGreaterThan(build);
+      // The verification is gated identically, so a signed build is always checked.
+      expect(steps[verifyAt]!.if).toBe(steps[build]!.if);
+    });
+
+    it('no later step repackages (so none needs the flag)', () => {
+      const lastBuild = Math.max(
+        steps.findIndex(setsFlag),
+        steps.findIndex((s) => /^pnpm build\s*$/.test((s.run ?? '').trim())),
+      );
+      const later = steps.slice(lastBuild + 1).filter((s) => /electron-forge|pnpm (build|package|make)\b/.test(s.run ?? ''));
+      expect(later.map((s) => s.name)).toEqual([]);
+    });
   });
 });
 

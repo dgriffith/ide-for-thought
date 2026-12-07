@@ -790,6 +790,16 @@ maintainer's Developer ID.
   Electron's own ad-hoc signature and macOS won't apply a privacy grant to code
   whose signature fails `codesign --verify` (#2731). Test a permission prompt
   from Finder, not a terminal, which takes the grant itself.
+- **Windows signs with Azure Trusted Signing (#2183)**, under the same flag
+  and policy: `win32` + flag needs `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` /
+  `AZURE_CLIENT_SECRET` and the `TRUSTED_SIGNING_DLIB` / `TRUSTED_SIGNING_METADATA`
+  paths, or throws before packaging. `forge.config.ts` hands the resulting
+  `windowsSign` to BOTH the packager (`Minerva.exe`, the dlls) and the
+  Squirrel maker (`Setup.exe`, `Update.exe`). `release.yml`'s `build-windows`
+  signs on `HAS_WINDOWS_SIGNING` and then checks both files read back
+  `Valid`; `tests/scripts/windows-sign-smoke.test.ts` proves the tool chain
+  on every Windows CI run with a throwaway self-signed certificate. Linux
+  stays unsigned by convention. See `docs/packaging.md` §7.
 - **Agents: never run `pnpm build:release`, and never set `MINERVA_RELEASE`
   alongside real credentials.** Use `pnpm build:e2e` / `pnpm package`.
 

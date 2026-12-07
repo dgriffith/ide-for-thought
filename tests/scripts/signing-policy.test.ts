@@ -15,6 +15,9 @@ import {
   RELEASE_FLAG,
   NOTARIZE_VARS,
   IDENTITY_VAR,
+  WINDOWS_AUTH_VARS,
+  WINDOWS_SIGNING_VARS,
+  WINDOWS_TIMESTAMP_SERVER,
 } from '../../scripts/lib/signing-policy.mjs';
 
 const CREDS = {
@@ -191,5 +194,87 @@ describe('adhocResignArgs (#2731)', () => {
     const run = adhocResignArgs(darwin({ ...CREDS, [IDENTITY_VAR]: IDENTITY }), { platform: 'darwin', appPath });
     expect(run?.sign.join(' ')).not.toContain(IDENTITY);
     expect(adhocResignArgs(resolveSigningPolicy({ platform: 'linux', env: {} }), { platform: 'linux', appPath })).toBeNull();
+  });
+});
+
+// ── Windows: Azure Trusted Signing (#2183) ───────────────────────────────────
+
+const WIN_CREDS = {
+  AZURE_TENANT_ID: '00000000-0000-0000-0000-000000000001',
+  AZURE_CLIENT_ID: '00000000-0000-0000-0000-000000000002',
+  AZURE_CLIENT_SECRET: 'fake-secret',
+  TRUSTED_SIGNING_DLIB: 'D:\\a\\_temp\\trusted-signing\\client\\bin\\x64\\Azure.CodeSigning.Dlib.dll',
+  TRUSTED_SIGNING_METADATA: 'D:\\a\\_temp\\trusted-signing\\metadata.json',
+};
+const win32 = (env: Record<string, string | undefined>) => resolveSigningPolicy({ platform: 'win32', env });
+
+describe('Windows signs with Trusted Signing, under the same flag (#2183)', () => {
+  it('names the variables', () => {
+    expect([...WINDOWS_AUTH_VARS]).toEqual(['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET']);
+    expect([...WINDOWS_SIGNING_VARS]).toEqual(['TRUSTED_SIGNING_DLIB', 'TRUSTED_SIGNING_METADATA']);
+    expect(WINDOWS_TIMESTAMP_SERVER).toBe('http://timestamp.acs.microsoft.com');
+  });
+
+  it('credentials without the flag never sign, and say so', () => {
+    const d = win32({ ...WIN_CREDS });
+    expect(d.action).toBe('skip');
+    expect(d.message).toMatch(/Trusted Signing credentials found/);
+    expect(d.message).toContain('pnpm build:release');
+    expect(win32({})).toEqual({ action: 'skip', message: undefined });
+  });
+
+  it('flag + everything → sign-windows, carrying the two paths', () => {
+    const d = win32({ ...WIN_CREDS, [RELEASE_FLAG]: '1' });
+    expect(d).toMatchObject({ action: 'sign-windows', dlib: WIN_CREDS.TRUSTED_SIGNING_DLIB, metadata: WIN_CREDS.TRUSTED_SIGNING_METADATA });
+    expect(d.message).toMatch(/Trusted Signing/);
+  });
+
+  it('flag + anything missing → error naming exactly what is missing, never a quiet unsigned release', () => {
+    const none = win32({ [RELEASE_FLAG]: '1' });
+    expect(none.action).toBe('error');
+    for (const k of [...WINDOWS_AUTH_VARS, ...WINDOWS_SIGNING_VARS]) expect(none.message).toContain(k);
+    const partial = win32({ ...WIN_CREDS, AZURE_CLIENT_SECRET: '', [RELEASE_FLAG]: '1' });
+    expect(partial.action).toBe('error');
+    expect(partial.message).toMatch(/missing AZURE_CLIENT_SECRET\b/);
+    expect(partial.message).not.toMatch(/missing [^.]*AZURE_TENANT_ID/);
+  });
+
+  it('Apple credentials mean nothing on Windows, and Trusted Signing ones nothing on macOS', () => {
+    expect(win32({ ...CREDS, [RELEASE_FLAG]: '1' }).action).toBe('error');
+    expect(darwin({ ...WIN_CREDS, [RELEASE_FLAG]: '1' }).action).toBe('error');
+    expect(darwin({ ...WIN_CREDS }).message).toBeUndefined(); // not even the "found but ignored" line
+  });
+
+  it('Linux with the flag is still an error: nothing signs there', () => {
+    const d = resolveSigningPolicy({ platform: 'linux', env: { ...WIN_CREDS, [RELEASE_FLAG]: '1' } });
+    expect(d.action).toBe('error');
+  });
+});
+
+describe('forgeSigningConfig for Windows (#2183)', () => {
+  const entitlements = '/fake/build/entitlements.mac.plist';
+  const signed = win32({ ...WIN_CREDS, [RELEASE_FLAG]: '1' });
+
+  it('sign-windows → windowsSign for the packager and the Squirrel maker: dlib + metadata as an argument ARRAY, timestamped, sha256, verbose', () => {
+    const c = forgeSigningConfig(signed, { entitlements });
+    expect(c.osxSign).toBeUndefined();
+    expect(c.osxNotarize).toBeUndefined();
+    expect(c.windowsSign).toEqual({
+      signWithParams: ['/dlib', WIN_CREDS.TRUSTED_SIGNING_DLIB, '/dmdf', WIN_CREDS.TRUSTED_SIGNING_METADATA],
+      timestampServer: 'http://timestamp.acs.microsoft.com',
+      hashes: ['sha256'],
+      debug: true,
+    });
+  });
+
+  it('a dlib or metadata path that is not there throws at config load, naming the variable', () => {
+    const exists = (p: string) => p !== WIN_CREDS.TRUSTED_SIGNING_METADATA;
+    expect(() => forgeSigningConfig(signed, { entitlements, exists })).toThrow(/TRUSTED_SIGNING_METADATA.*metadata\.json/);
+    expect(() => forgeSigningConfig(signed, { entitlements, exists: () => true })).not.toThrow();
+  });
+
+  it('a macOS decision carries no windowsSign; skip carries neither', () => {
+    expect(forgeSigningConfig(darwin({ ...CREDS, [RELEASE_FLAG]: '1' }), { entitlements }).windowsSign).toBeUndefined();
+    expect(forgeSigningConfig(win32({ ...WIN_CREDS }), { entitlements }).windowsSign).toBeUndefined();
   });
 });

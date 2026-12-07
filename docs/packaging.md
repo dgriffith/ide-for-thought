@@ -174,6 +174,42 @@ which V8 needs under the hardened runtime; and the CLI itself — anything that
 can run `minerva` can run its commands (read a thoughtbase it can already
 read, file proposals), which is what the CLI is for.
 
+### 7. Windows code signing: Azure Trusted Signing (#2183)
+
+Windows has no notarization; SmartScreen trusts a signature by the reputation
+of its certificate, and since 2023 a certificate that starts with reputation is
+an EV one — a hardware token, which a CI runner can't hold. Azure Trusted
+Signing is Microsoft's answer: the certificate lives in Azure, is minted for
+three days at a time from a validated publisher identity, and `signtool` uses
+it through a plug-in (`/dlib`) with a metadata file naming the account and
+profile (`/dmdf`). No file, no token, nothing in a keychain.
+
+- **The policy is the same one macOS uses**, `scripts/lib/signing-policy.mjs`:
+  nothing signs unless `MINERVA_RELEASE=1`; with it, `win32` needs
+  `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` (the plug-in's
+  login, read by `DefaultAzureCredential`) and `TRUSTED_SIGNING_DLIB` /
+  `TRUSTED_SIGNING_METADATA` (two paths), or it throws before packaging.
+- **Two signatures, two places.** `forge.config.ts` hands the same
+  `windowsSign` to the packager, which signs `Minerva.exe` and every dll, and
+  to the Squirrel maker, which signs `Setup.exe` and `Update.exe`. One without
+  the other is a SmartScreen warning at install or at launch.
+- **Arguments go as an array.** `@electron/windows-sign` tokenizes a
+  `signWithParams` string on spaces; a Windows path can have them. It adds
+  `/tr`, `/td` and `/fd` itself from `timestampServer` (Microsoft's own
+  `timestamp.acs.microsoft.com` — with a three-day certificate, an
+  untimestamped signature expires with it) and `hashes`.
+- **`release.yml` verifies what it signed**: `Get-AuthenticodeSignature` on
+  `Minerva.exe` and `Setup.exe` must say `Valid`, on the same gate as the
+  signed build. `tests/scripts/windows-sign-smoke.test.ts` proves the other
+  half on every Windows CI run: the bundled `signtool` signs a PE with a
+  throwaway self-signed certificate and the signature reads back.
+- **Eligibility.** Trusted Signing validates the publisher's identity before
+  issuing anything (as of late 2025: US and Canada organizations and
+  individuals), and that validation is the slow step — days, not minutes.
+  Until the secrets exist the job builds unsigned, as before.
+
+See `docs/releasing.md` → *Signing is opt-in* for the six secrets.
+
 ## Demo-prep checklist
 
 If you're packaging right before a demo, run through this once:

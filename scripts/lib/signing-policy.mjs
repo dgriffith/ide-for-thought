@@ -22,6 +22,17 @@
  * artifact. An unsigned build can't be auto-updated (Squirrel.Mac rejects it),
  * so "release" and "unsigned" never go together.
  *
+ * **Windows signs with Azure Trusted Signing (#2183)**, the same flag, the same
+ * rule. Microsoft's `signtool` loads the Trusted Signing dlib (`/dlib`) and a
+ * metadata file naming the account and certificate profile (`/dmdf`); the dlib
+ * authenticates with DefaultAzureCredential, which reads `AZURE_TENANT_ID`,
+ * `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` from the environment. Forge
+ * passes the result as `windowsSign` to the packager (the app's own exe and
+ * dlls) and to the Squirrel maker (Setup.exe and Update.exe). No certificate
+ * file, no hardware token, nothing in a keychain: the certificate lives in
+ * Azure and is minted for three days at a time, which is why timestamping is
+ * not optional. Linux stays unsigned by convention.
+ *
  * Plain `.mjs` (typed by the sibling `.d.mts`) for the same reason as
  * `electron-fuses.mjs`: forge's loader imports it untranspiled.
  * `tests/scripts/signing-policy.test.ts` covers every branch;
@@ -36,6 +47,15 @@ export const NOTARIZE_VARS = Object.freeze(['APPLE_API_KEY', 'APPLE_API_KEY_ID',
 
 /** Forces a specific Developer ID identity (and permits sign-without-notarize). */
 export const IDENTITY_VAR = 'OSX_SIGN_IDENTITY';
+
+/** What DefaultAzureCredential reads to authenticate the Trusted Signing dlib (#2183). */
+export const WINDOWS_AUTH_VARS = Object.freeze(['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET']);
+
+/** Where signtool finds the Trusted Signing dlib and the account/profile metadata file. */
+export const WINDOWS_SIGNING_VARS = Object.freeze(['TRUSTED_SIGNING_DLIB', 'TRUSTED_SIGNING_METADATA']);
+
+/** Trusted Signing's own RFC 3161 server; its certificates last three days, so every signature is timestamped. */
+export const WINDOWS_TIMESTAMP_SERVER = 'http://timestamp.acs.microsoft.com';
 
 const ON = new Set(['1', 'true']);
 const OFF = new Set(['', '0', 'false']);
@@ -54,6 +74,8 @@ export function resolveSigningPolicy({ platform, env }) {
   const presentNotarize = NOTARIZE_VARS.filter((k) => present(env[k]));
   const identity = present(env[IDENTITY_VAR]) ? /** @type {string} */ (env[IDENTITY_VAR]) : undefined;
   const anyCreds = presentNotarize.length > 0 || identity !== undefined;
+  const windowsVars = [...WINDOWS_AUTH_VARS, ...WINDOWS_SIGNING_VARS];
+  const presentWindows = windowsVars.filter((k) => present(env[k]));
 
   if (!ON.has(raw) && !OFF.has(raw)) {
     return {
@@ -71,11 +93,31 @@ export function resolveSigningPolicy({ platform, env }) {
         platform === 'darwin' && anyCreds
           ? `[signing] Apple signing credentials found but ${RELEASE_FLAG} is not set — ` +
             `building UNSIGNED and not notarizing. For a signed release build run \`pnpm build:release\`.`
-          : undefined,
+          : platform === 'win32' && presentWindows.length > 0
+            ? `[signing] Trusted Signing credentials found but ${RELEASE_FLAG} is not set — ` +
+              `building UNSIGNED. For a signed release build run \`pnpm build:release\`.`
+            : undefined,
     };
   }
 
   // Release flag set from here on: sign, or fail. Never a quiet unsigned build.
+  if (platform === 'win32') {
+    const missing = windowsVars.filter((k) => !present(env[k]));
+    if (missing.length > 0) {
+      return {
+        action: 'error',
+        message:
+          `[signing] ${RELEASE_FLAG} is set but the Windows signing credentials are incomplete — ` +
+          `missing ${missing.join(', ')}. Set all of ${windowsVars.join(', ')} (Azure Trusted Signing, #2183).`,
+      };
+    }
+    return {
+      action: 'sign-windows',
+      dlib: /** @type {string} */ (env.TRUSTED_SIGNING_DLIB),
+      metadata: /** @type {string} */ (env.TRUSTED_SIGNING_METADATA),
+      message: `[signing] ${RELEASE_FLAG} set — signing with Azure Trusted Signing.`,
+    };
+  }
   if (platform !== 'darwin') {
     return {
       action: 'error',
@@ -127,17 +169,38 @@ export function resolveSigningPolicy({ platform, env }) {
 }
 
 /**
- * Map a decision onto electron-packager's `osxSign` / `osxNotarize` options.
- * Throws on an `error` decision — that is the fail-loud path: forge aborts
- * before packaging anything.
+ * Map a decision onto electron-packager's `osxSign` / `osxNotarize` options,
+ * or its `windowsSign` (also handed to the Squirrel maker). Throws on an
+ * `error` decision — that is the fail-loud path: forge aborts before packaging
+ * anything — and, given `exists`, on a Trusted Signing file that isn't there,
+ * which signtool would otherwise report per file, minutes in.
  *
  * @param {import('./signing-policy.d.mts').SigningDecision} decision
- * @param {{ entitlements: string }} opts
+ * @param {{ entitlements: string; exists?: (p: string) => boolean }} opts
  */
-export function forgeSigningConfig(decision, { entitlements }) {
+export function forgeSigningConfig(decision, { entitlements, exists }) {
   if (decision.action === 'error') throw new Error(decision.message);
-  if (decision.action === 'skip') return { osxSign: undefined, osxNotarize: undefined };
+  if (decision.action === 'skip') return { osxSign: undefined, osxNotarize: undefined, windowsSign: undefined };
+  if (decision.action === 'sign-windows') {
+    for (const [name, p] of [['TRUSTED_SIGNING_DLIB', decision.dlib], ['TRUSTED_SIGNING_METADATA', decision.metadata]]) {
+      if (exists && !exists(p)) throw new Error(`[signing] ${name} names a file that doesn't exist: ${p}`);
+    }
+    return {
+      osxSign: undefined,
+      osxNotarize: undefined,
+      // An array, not a string: @electron/windows-sign would re-tokenize a
+      // string on spaces, and a Windows path can have them. It adds /tr, /td
+      // and /fd itself from timestampServer and hashes.
+      windowsSign: {
+        signWithParams: ['/dlib', decision.dlib, '/dmdf', decision.metadata],
+        timestampServer: WINDOWS_TIMESTAMP_SERVER,
+        hashes: ['sha256'],
+        debug: true,
+      },
+    };
+  }
   return {
+    windowsSign: undefined,
     // @electron/osx-sign applies the hardened runtime and signs nested
     // binaries (the DuckDB .node, dylibs); entitlements come from the plist.
     // No identity → auto-detected Developer ID Application cert.
