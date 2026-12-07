@@ -169,11 +169,20 @@ function copyCliBundle(buildPath: string): void {
 //   APPLE_API_ISSUER  — the App Store Connect Issuer ID (UUID)
 // The Developer ID Application identity is auto-detected from the login keychain;
 // set OSX_SIGN_IDENTITY to disambiguate (or, alone, to sign without notarizing).
+//
+// Windows (#2183) signs with Azure Trusted Signing under the same flag:
+//   AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET — the dlib's login
+//   TRUSTED_SIGNING_DLIB     — path to Azure.CodeSigning.Dlib.dll (x64)
+//   TRUSTED_SIGNING_METADATA — path to the account/profile metadata.json
+// The result goes to the packager (the app's exe and dlls) AND the Squirrel
+// maker (Setup.exe, Update.exe) as `windowsSign`; both are needed.
 const signingDecision = resolveSigningPolicy({ platform: process.platform, env: process.env });
 if (signingDecision.message) console.log(signingDecision.message);
 const signing = forgeSigningConfig(signingDecision, {
   entitlements: path.resolve(process.cwd(), 'build', 'entitlements.mac.plist'),
+  exists: fs.existsSync,
 });
+const windowsSign = signing.windowsSign ? { windowsSign: signing.windowsSign } : {};
 
 /**
  * What a Linux package says about itself (#2182), shared by the deb and rpm
@@ -224,6 +233,8 @@ const config: ForgeConfig = {
     // the release flag is set (see signing-policy.mjs above).
     osxSign: signing.osxSign,
     osxNotarize: signing.osxNotarize,
+    // Trusted Signing on Windows (#2183) — absent unless the release flag is set.
+    ...windowsSign,
     // App icon (#805). Base path without extension — electron-packager picks
     // `.icns` on macOS and `.ico` on Windows. Linux has no embedded app icon,
     // so the window/taskbar icon is set at runtime from resources/icons.
@@ -282,6 +293,8 @@ const config: ForgeConfig = {
       description: 'A markdown IDE for knowledge bases backed by an RDF graph',
       setupIcon: path.resolve(process.cwd(), 'assets', 'Minerva.ico'),
       noMsi: true,
+      // Setup.exe and Update.exe are signed by the maker, not the packager (#2183).
+      ...windowsSign,
     }, ['win32']),
   ],
   plugins: [

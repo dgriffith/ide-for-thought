@@ -53,6 +53,30 @@ Developer ID as a side effect.
 - The rule lives in `scripts/lib/signing-policy.mjs`;
   `tests/architecture/release-signing-flag.test.ts` pins who sets the flag.
 
+**Windows signs with Azure Trusted Signing (#2183)**, under the same flag and
+the same rule. `release.yml`'s `build-windows` job runs `pnpm build:release` on
+the step gated by `HAS_WINDOWS_SIGNING == 'true'` and plain `pnpm build`
+otherwise, then verifies that `Minerva.exe` and `Setup.exe` carry a `Valid`
+Authenticode signature. There is no certificate file: Microsoft's `signtool`
+loads the Trusted Signing plug-in (`/dlib`), which mints a three-day
+certificate from the account's profile and timestamps the signature. Six
+repository secrets configure it:
+
+| secret | what it is |
+|---|---|
+| `TRUSTED_SIGNING_ENDPOINT` | the account's regional endpoint, e.g. `https://eus.codesigning.azure.net` — it must match the account's region |
+| `TRUSTED_SIGNING_ACCOUNT` | the Trusted Signing account name (its presence is what turns the signed path on) |
+| `TRUSTED_SIGNING_PROFILE` | the certificate profile name |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | an app registration with the *Trusted Signing Certificate Profile Signer* role on that profile; `DefaultAzureCredential` reads these three |
+
+A local signed Windows build needs the same six in the environment plus
+`TRUSTED_SIGNING_DLIB` (the x64 `Azure.CodeSigning.Dlib.dll` from the
+`Microsoft.ArtifactSigning.Client` NuGet package) and
+`TRUSTED_SIGNING_METADATA` (a `metadata.json` with `Endpoint`,
+`CodeSigningAccountName`, `CertificateProfileName`); the CI job writes both
+under `$RUNNER_TEMP`. Missing any of them with the flag set is an error before
+packaging, as on macOS. Linux stays unsigned by convention.
+
 ---
 
 ## The loop

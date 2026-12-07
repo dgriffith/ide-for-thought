@@ -517,6 +517,10 @@ jobs:
     env:
       # As build-macos: electron-forge package OOMs on the default heap (#373).
       NODE_OPTIONS: --max-old-space-size=4096
+      # Windows code signing (#2183): Azure Trusted Signing, which runs only
+      # when its secrets are configured. Same shape as build-macos's
+      # HAS_SIGNING — `secrets.*` can't be read in a step `if:` directly.
+      HAS_WINDOWS_SIGNING: ${{ secrets.TRUSTED_SIGNING_ACCOUNT != '' }}
     # Git Bash, as ci.yml's Windows jobs: under pwsh a bare `pnpm` once ran
     # nothing and exited 0.
     defaults:
@@ -566,8 +570,64 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
 
-      - name: Build distributables (electron-forge make, unsigned)
+      # Trusted Signing's signtool plug-in (#2183): the dlib from Microsoft's
+      # NuGet package, and the metadata file naming the account and certificate
+      # profile, written from secrets under $RUNNER_TEMP (no spaces in the path:
+      # @electron/windows-sign tokenizes). Only the paths reach $GITHUB_ENV; the
+      # Azure login goes to the build step alone. signtool itself ships inside
+      # @electron/windows-sign (SDK 10.0.26100), new enough for `/dlib`.
+      - name: Prepare Windows signing
+        if: env.HAS_WINDOWS_SIGNING == 'true'
+        env:
+          TRUSTED_SIGNING_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}
+          TRUSTED_SIGNING_ACCOUNT: ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}
+          TRUSTED_SIGNING_PROFILE: ${{ secrets.TRUSTED_SIGNING_PROFILE }}
+        run: |
+          set -euo pipefail
+          dir="$(cygpath -u "$RUNNER_TEMP")/trusted-signing"
+          mkdir -p "$dir"
+          nuget install Microsoft.ArtifactSigning.Client -x -NonInteractive -OutputDirectory "$dir/client"
+          dlib="$(find "$dir/client" -ipath '*/bin/x64/Azure.CodeSigning.Dlib.dll' | head -n1)"
+          [ -n "$dlib" ] || { echo "::error::Azure.CodeSigning.Dlib.dll (x64) not found in Microsoft.ArtifactSigning.Client"; exit 1; }
+          OUT="$dir/metadata.json" node -e '
+            const [endpoint, account, profile] = process.argv.slice(1);
+            for (const [k, v] of Object.entries({ endpoint, account, profile })) if (!v) { console.error(`::error::TRUSTED_SIGNING_${k.toUpperCase()} is empty`); process.exit(1); }
+            require("fs").writeFileSync(process.env.OUT, JSON.stringify({ Endpoint: endpoint, CodeSigningAccountName: account, CertificateProfileName: profile }, null, 2));
+          ' "$TRUSTED_SIGNING_ENDPOINT" "$TRUSTED_SIGNING_ACCOUNT" "$TRUSTED_SIGNING_PROFILE"
+          echo "TRUSTED_SIGNING_DLIB=$(cygpath -w "$dlib")" >> "$GITHUB_ENV"
+          echo "TRUSTED_SIGNING_METADATA=$(cygpath -w "$dir/metadata.json")" >> "$GITHUB_ENV"
+
+      # The signed build: `build:release` sets MINERVA_RELEASE=1 and the policy
+      # (scripts/lib/signing-policy.mjs) signs with Trusted Signing or FAILS
+      # before packaging if anything above is missing. The Azure login is
+      # scoped to this one step; DefaultAzureCredential reads it from the env.
+      - name: Build distributables — signed release (electron-forge make)
+        if: env.HAS_WINDOWS_SIGNING == 'true'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: pnpm build:release
+
+      - name: Build distributables — unsigned (no signing secrets)
+        if: env.HAS_WINDOWS_SIGNING != 'true'
         run: pnpm build
+
+      # Gated identically to the signed build, so a signed build is always
+      # checked: the app's exe (the packager's signature) and Setup.exe (the
+      # maker's) both carry a Valid Authenticode signature from our profile.
+      - name: Verify the Authenticode signatures
+        if: env.HAS_WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        run: |
+          $files = @(Get-Item out/Minerva-win32-x64/Minerva.exe) + @(Get-ChildItem out/make/squirrel.windows/x64/*Setup.exe)
+          $failed = $false
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            "$($f.Name): $($s.Status) — $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { Write-Host "::error::$($f.Name) is not validly signed: $($s.Status) $($s.StatusMessage)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
 
       # Windows keeps asar integrity ON (#2981), its hash a resource in the exe.
       - name: Check Electron fuses on the packaged app
